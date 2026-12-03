@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: clauseaudit
+    env: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /v1/health
+    envVars:
+      - key: LEDGERMIND_MODEL
+        value: claude-haiku-5-5
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: OLOSTEP_API_KEY
+        sync: false

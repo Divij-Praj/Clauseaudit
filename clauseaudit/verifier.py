@@ -1,0 +1,62 @@
+"""RAME-style Pre-Execution Sandbox Verifier for compiled contract rules."""
+from .ast_schema import ContractRuleAST
+
+VALID_GST_SLABS = {0.0, 5.0, 12.0, 18.0, 28.0}
+
+
+def verify_compiled_ast(ast: ContractRuleAST) -> dict:
+    """Verify deterministic safety invariants on a compiled ContractRuleAST before auditing money."""
+    checks: list[dict] = []
+
+    checks.append({
+        "name": "GST slab legality (CBIC valid slab)",
+        "passed": ast.gst_rate_pct in VALID_GST_SLABS,
+        "detail": f"Compiled GST={ast.gst_rate_pct}% (SAC/HSN {ast.sac_hsn_code})",
+    })
+    checks.append({
+        "name": "Clause citation completeness",
+        "passed": len(ast.clauses) >= 3 and all(bool(c.clause_id and c.quote) for c in ast.clauses),
+        "detail": f"{len(ast.clauses)} clauses linked to page numbers and verbatim quotes",
+    })
+
+    if ast.contract_type == "freight_3pl":
+        checks.append({
+            "name": "Volumetric divisor bounds (3000–6000)",
+            "passed": 3000.0 <= ast.volumetric_divisor <= 6000.0 and ast.weight_slab_kg > 0,
+            "detail": f"Divisor={ast.volumetric_divisor:g}, Weight slab={ast.weight_slab_kg} kg",
+        })
+        zone_order = ["A", "B", "C", "D", "E"]
+        bases = [ast.zone_rates[z]["base"] for z in zone_order if z in ast.zone_rates]
+        monotonic = len(bases) >= 3 and all(bases[i] <= bases[i + 1] for i in range(len(bases) - 1))
+        checks.append({
+            "name": "Zone matrix monotonic pricing (A <= B <= C <= D <= E)",
+            "passed": monotonic,
+            "detail": f"Base rates={bases}",
+        })
+        checks.append({
+            "name": "Fuel & RTO surcharge caps bounded (0–100%)",
+            "passed": 0.0 <= ast.fuel_cap_pct <= 40.0 and 0.0 <= ast.rto_pct_of_forward <= 100.0,
+            "detail": f"Fuel cap={ast.fuel_cap_pct}%, RTO cap={ast.rto_pct_of_forward}%",
+        })
+    else:
+        sku_ok = len(ast.sku_rates) >= 1 and all(v.get("unit_rate", 0) > 0 for v in ast.sku_rates.values())
+        checks.append({
+            "name": "Positive contracted SKU base rates",
+            "passed": sku_ok,
+            "detail": f"{len(ast.sku_rates)} SKUs compiled with positive rates",
+        })
+        tiers = sorted(ast.volume_rebates, key=lambda t: t.get("min_qty", 0))
+        tier_ok = all(tiers[i]["discount_pct"] <= tiers[i + 1]["discount_pct"] for i in range(len(tiers) - 1))
+        checks.append({
+            "name": "Volume rebate tiers monotonic",
+            "passed": tier_ok,
+            "detail": f"{len(tiers)} volume slab(s)",
+        })
+
+    passed_count = sum(1 for c in checks if c["passed"])
+    return {
+        "all_passed": passed_count == len(checks),
+        "passed": passed_count,
+        "total": len(checks),
+        "checks": checks,
+    }

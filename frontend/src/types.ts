@@ -1,0 +1,261 @@
+export interface ClientInfo {
+  client_id: string;
+  name: string;
+  gstin: string;
+}
+
+export interface ClauseRef {
+  clause_id: string;
+  page: number;
+  title: string;
+  quote: string;
+  rule_type: string;
+}
+
+export interface ContractRuleAST {
+  contract_id: string;
+  contract_title: string;
+  vendor_name: string;
+  vendor_gstin: string;
+  vendor_email: string;
+  vendor_phone: string;
+  contract_type: 'freight_3pl' | 'supply_material';
+  effective_from: string;
+  effective_to: string;
+  gst_rate_pct: number;
+  sac_hsn_code: string;
+  volumetric_divisor: number;
+  weight_slab_kg: number;
+  fuel_cap_pct: number;
+  rto_pct_of_forward: number;
+  oda_fee: number;
+  oda_excluded_metro_prefixes: string[];
+  zone_rates: Record<string, { base: number; addl: number }>;
+  sku_rates: Record<string, { name: string; unit_rate: number; hsn: string; gst_pct: number }>;
+  volume_rebates: Array<{ min_qty: number; discount_pct: number }>;
+  scheme_buy_qty: number;
+  scheme_free_qty: number;
+  freight_free_above: number;
+  clauses: ClauseRef[];
+  compiler_method: string;
+  compiled_code: string;
+}
+
+export interface InvariantCheck {
+  name: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface VerificationResult {
+  all_passed: boolean;
+  passed: number;
+  total: number;
+  checks: InvariantCheck[];
+}
+
+export interface FindingCitation {
+  title: string;
+  url: string;
+  snippet: string;
+  source: string;
+}
+
+export interface InvestigationStep {
+  tool: string;
+  summary: string;
+  latency_ms: number;
+}
+
+export interface InvestigationResult {
+  summary: string;
+  dispute_strength: string;
+  recommended_action: string;
+  mode: string;
+  steps: InvestigationStep[];
+  citations: FindingCitation[];
+}
+
+export interface AuditFinding {
+  finding_id: string;
+  line_id: string;
+  ref_no: string;
+  line_date: string;
+  status: string;
+  status_label: string;
+  violations: string[];
+  billed_total: number;
+  expected_total: number;
+  overcharge: number;
+  needs_human_review: boolean;
+  review_reason: string;
+  clause_id: string;
+  clause_page: number;
+  clause_quote: string;
+  math_proof: string;
+  metadata: Record<string, unknown>;
+  human_decision: string | null;
+  investigation: InvestigationResult | null;
+}
+
+export interface DisputeCategory {
+  category: string;
+  label: string;
+  count: number;
+  overcharge: number;
+  clause_id: string;
+  clause_page: number;
+  samples: string[];
+}
+
+export interface DisputeReply {
+  class: string;
+  cn_no: string;
+  recovered_amount: number;
+  method: string;
+  summary: string;
+  text: string;
+}
+
+export interface DisputePack {
+  dispute_id: string;
+  vendor_name: string;
+  vendor_gstin: string;
+  vendor_email: string;
+  vendor_phone: string;
+  flagged_lines: number;
+  total_overcharge: number;
+  firm_fee_20pct: number;
+  client_net_80pct: number;
+  categories: DisputeCategory[];
+  subject: string;
+  email_body: string;
+  whatsapp: string;
+  whatsapp_hi: string;
+  mailto_url: string;
+  whatsapp_url: string;
+  dispatch_status: string;
+  credit_note_recovered: number;
+  reply: DisputeReply | null;
+}
+
+export interface ExecutionTrace {
+  trace_id: number;
+  run_id: string;
+  ref_id: string;
+  step: string;
+  actor: string;
+  status: string;
+  latency_ms: number;
+  tokens: number;
+  detail: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface AuditRun {
+  run_id: string;
+  idempotency_key: string;
+  idempotent_hit: boolean;
+  client: ClientInfo;
+  source_label: string;
+  created_at: string;
+  elapsed_ms: number;
+  audit_ms: number;
+  cache_hit_contract: boolean;
+  llm_calls: number;
+  olostep_calls: number;
+  contract: ContractRuleAST;
+  verification: VerificationResult;
+  counts: {
+    total_lines: number;
+    clean_lines: number;
+    flagged_lines: number;
+    needs_review: number;
+  };
+  economics: {
+    total_billed: number;
+    total_expected: number;
+    total_overcharge_caught: number;
+    leakage_pct: number;
+    firm_contingency_20pct: number;
+    client_net_savings_80pct: number;
+    recovered_amount: number;
+    firm_contingency_earned: number;
+  };
+  breakdown: Array<{
+    status: string;
+    label: string;
+    count: number;
+    overcharge: number;
+  }>;
+  findings: AuditFinding[];
+  dispute_pack: DisputePack | null;
+  traces: ExecutionTrace[];
+  answer_key: {
+    available: boolean;
+    hit: number;
+    total: number;
+    status_accuracy: number;
+    rupee_recall: number;
+    false_alarms: number;
+  };
+}
+
+export interface BenchmarkPackSummary {
+  records: number;
+  total_billed: number;
+  leakage_pct: number;
+  status_accuracy: number;
+  exceptions_total: number;
+  exceptions_caught: number;
+  false_alarms: number;
+  planted_overcharge: number;
+  caught_overcharge: number;
+  rupee_recall: number;
+  firm_contingency_20pct: number;
+  client_net_80pct: number;
+  audit_ms: number;
+  total_ms: number;
+  invariants_passed: string;
+}
+
+export interface BenchmarkSummary {
+  freight_pack?: BenchmarkPackSummary;
+  supply_pack?: BenchmarkPackSummary;
+  heldout_10_months?: {
+    months: number;
+    records: number;
+    status_accuracy: number;
+    exceptions_total: number;
+    exceptions_caught: number;
+    false_alarms: number;
+    planted_overcharge: number;
+    caught_overcharge: number;
+    rupee_recall: number;
+    avg_audit_ms_per_1k: number;
+  };
+  architecture_comparison?: {
+    note: string;
+    compiled_code_engine: {
+      compile_tokens_per_contract_once: number;
+      audit_tokens_per_1k_lines: number;
+      audit_latency_ms_per_1k: number;
+      status_accuracy: number;
+      rupee_recall: number;
+      arithmetic_drift_risk: string;
+    };
+    naive_direct_llm_context_baseline: {
+      is_analytical_estimate: boolean;
+      input_tokens_per_1k_lines: number;
+      cost_driver: string;
+      arithmetic_drift_risk: string;
+    };
+  };
+}
+
+export interface HealthStatus {
+  ok: boolean;
+  has_anthropic: boolean;
+  has_olostep: boolean;
+  model: string;
+}

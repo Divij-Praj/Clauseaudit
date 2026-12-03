@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+.pytest_cache/
+.coverage
+htmlcov/
+data/heldout_*/
+data/private_real/
+frontend/node_modules/
+frontend/dist/
+.DS_Store

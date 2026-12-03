@@ -1,0 +1,65 @@
+{
+  "freight_pack": {
+    "records": 1206,
+    "total_billed": 260409.49,
+    "leakage_pct": 2.95,
+    "status_accuracy": 1.0,
+    "exceptions_total": 114,
+    "exceptions_caught": 114,
+    "false_alarms": 0,
+    "planted_overcharge": 7685.35,
+    "caught_overcharge": 7685.35,
+    "rupee_recall": 1.0,
+    "firm_contingency_20pct": 1537.07,
+    "client_net_80pct": 6148.28,
+    "audit_ms": 35.14,
+    "total_ms": 299.94,
+    "invariants_passed": "5/5"
+  },
+  "supply_pack": {
+    "records": 300,
+    "total_billed": 1942578.08,
+    "leakage_pct": 0.31,
+    "status_accuracy": 1.0,
+    "exceptions_total": 11,
+    "exceptions_caught": 11,
+    "false_alarms": 0,
+    "planted_overcharge": 6048.95,
+    "caught_overcharge": 6048.95,
+    "rupee_recall": 1.0,
+    "firm_contingency_20pct": 1209.79,
+    "client_net_80pct": 4839.16,
+    "audit_ms": 4.85,
+    "total_ms": 50.64,
+    "invariants_passed": "4/4"
+  },
+  "heldout_10_months": {
+    "months": 10,
+    "records": 10050,
+    "status_accuracy": 1.0,
+    "exceptions_total": 950,
+    "exceptions_caught": 950,
+    "false_alarms": 0,
+    "planted_overcharge": 66934.52,
+    "caught_overcharge": 66934.52,
+    "rupee_recall": 1.0,
+    "avg_audit_ms_per_1k": 30.75
+  },
+  "architecture_comparison": {
+    "note": "Compiled engine metrics measured directly on freight_pack & heldout_10_months; naive direct-LLM baseline figures are deterministic serialization token calculations (~4 bytes/token) illustrating why row-by-row LLM arithmetic does not scale.",
+    "compiled_code_engine": {
+      "compile_tokens_per_contract_once": 1400,
+      "audit_tokens_per_1k_lines": 0,
+      "audit_latency_ms_per_1k": 30.75,
+      "status_accuracy": 1.0,
+      "rupee_recall": 1.0,
+      "arithmetic_drift_risk": "Zero (deterministic Python decimals + verified AST bounds)"
+    },
+    "naive_direct_llm_context_baseline": {
+      "is_analytical_estimate": true,
+      "input_tokens_per_1k_lines": 33393,
+      "cost_driver": "Re-sends full CSV + PDF text per run; scales linearly O(N_lines) in tokens",
+      "arithmetic_drift_risk": "Non-zero on multi-slab volumetric weight & percentage chains"
+    }
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "name": "ClauseAudit — Contract-to-Code Forensic Cost-Recovery Firm",
+  "nodes": [
+    {
+      "parameters": {"httpMethod": "POST", "path": "clauseaudit-ingest", "responseMode": "onReceived"},
+      "id": "ingest-trigger",
+      "name": "1. New Carrier/Vendor Invoice Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 240]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CLAUSEAUDIT_API_URL || 'http://localhost:8000' }}/v1/demo/audit",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ pack: $json.pack || 'freight_pack', client_id: $json.client_id || 'vedic-naturals' }) }}"
+      },
+      "id": "run-audit",
+      "name": "2. Compile Contract & Forensic Audit",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [480, 240]
+    },
+    {
+      "parameters": {
+        "conditions": {"number": [{"value1": "={{ $json.economics.total_overcharge_caught }}", "operation": "larger", "value2": 0}]}
+      },
+      "id": "overcharge-gate",
+      "name": "3. Overcharge Detected Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [740, 240]
+    },
+    {
+      "parameters": {"httpMethod": "POST", "path": "clauseaudit-vendor-reply", "responseMode": "lastNode"},
+      "id": "reply-hook",
+      "name": "4. Inbound Credit Note Reply Hook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 460]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CLAUSEAUDIT_API_URL || 'http://localhost:8000' }}/v1/webhooks/vendor-reply",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run_id: $json.run_id, text: $json.text }) }}"
+      },
+      "id": "classify-reply",
+      "name": "5. Classify Reply & Update Recovered Cash",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [480, 460]
+    }
+  ],
+  "connections": {
+    "1. New Carrier/Vendor Invoice Trigger": {"main": [[{"node": "2. Compile Contract & Forensic Audit", "type": "main", "index": 0}]]},
+    "2. Compile Contract & Forensic Audit": {"main": [[{"node": "3. Overcharge Detected Gate", "type": "main", "index": 0}]]},
+    "4. Inbound Credit Note Reply Hook": {"main": [[{"node": "5. Classify Reply & Update Recovered Cash", "type": "main", "index": 0}]]}
+  },
+  "active": false,
+  "settings": {"executionOrder": "v1"}
+}
