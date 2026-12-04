@@ -13,4 +13,6 @@ data/heldout_*/
 data/private_real/
 frontend/node_modules/
 frontend/dist/
+exports/*.zip
+results/chatgpt_review_packet.md
 .DS_Store

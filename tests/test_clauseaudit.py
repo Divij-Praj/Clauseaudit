@@ -219,3 +219,25 @@ def test_mcp_server_tools(tmp_path, monkeypatch):
     assert reply["class"] == "CN_ISSUED"
     rule = json.loads(mcp_server.lookup_gst_or_pincode_rule("PPAC diesel fuel"))
     assert rule["citations"]
+
+
+def test_chatgpt_critic_packet_and_bundle_builder(tmp_path):
+    import zipfile
+    from scripts.build_chatgpt_bundle import build_zip_bundle, export_openapi_schema
+    from scripts.critic_review import build_critic_packet
+
+    pkt = build_critic_packet(ROOT)
+    assert "clauseaudit/gst_engine.py" in pkt and "SAC 996511" in pkt
+
+    openapi_out = str(tmp_path / "openapi.json")
+    zip_out = str(tmp_path / "bundle.zip")
+    schema = export_openapi_schema(openapi_out)
+    assert "/v1/demo/audit" in schema["paths"] and "/v1/disputes/reconcile" in schema["paths"]
+
+    info = build_zip_bundle(zip_out, openapi_out)
+    assert info["files_count"] >= 20
+    with zipfile.ZipFile(zip_out) as zf:
+        names = set(zf.namelist())
+        assert "clauseaudit/clauseaudit/gst_engine.py" in names
+        assert "clauseaudit/exports/openapi.json" in names
+        assert all(".venv/" not in n and "node_modules/" not in n and not n.endswith(".db") for n in names)
