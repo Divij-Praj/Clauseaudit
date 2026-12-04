@@ -1,4 +1,4 @@
-"""Bounded Tool-Using Dispute Evidence Agent (diagnoses contested findings & verifies external citations)."""
+"""Bounded Tool-Using Dispute Evidence Agent with date-aware provenance & abstain support."""
 import json
 import os
 import time
@@ -17,7 +17,7 @@ AGENT_TOOLS = [
     },
     {
         "name": "lookup_external_evidence",
-        "description": "Query Olostep / CBIC / India Post / PPAC reference rules to verify GST SAC rates, metro pincodes, or fuel caps.",
+        "description": "Query Olostep / CBIC / India Post / PPAC reference rules with date-aware Time-of-Supply filtering.",
         "input_schema": {
             "type": "object",
             "properties": {"query": {"type": "string"}},
@@ -31,7 +31,7 @@ AGENT_TOOLS = [
             "type": "object",
             "properties": {
                 "summary": {"type": "string"},
-                "dispute_strength": {"type": "string", "enum": ["IRONCLAD", "NEEDS_HUMAN_CHECK"]},
+                "dispute_strength": {"type": "string", "enum": ["IRONCLAD", "NEEDS_HUMAN_CHECK", "UNABLE_TO_ESTABLISH"]},
                 "recommended_action": {"type": "string"},
             },
             "required": ["summary", "dispute_strength", "recommended_action"],
@@ -51,6 +51,7 @@ def investigate_finding(
     citations: list[dict] = []
     olostep_calls = 0
     llm_calls = 0
+    inv_date = finding.get("line_date") or None
 
     def run_tool(name: str, args: dict):
         nonlocal olostep_calls
@@ -61,11 +62,13 @@ def investigate_finding(
                 "quote": finding.get("clause_quote"),
                 "math_proof": finding.get("math_proof"),
                 "overcharge_inr": finding.get("overcharge"),
+                "commercial_overcharge": finding.get("commercial_overcharge", finding.get("overcharge")),
+                "tax_overcharge": finding.get("tax_overcharge", 0.0),
             }
         if name == "lookup_external_evidence":
-            res = verify_external_rule(args.get("query", ""), olostep_key=olostep_key)
-            citations.extend(res["citations"])
-            if res["used_olostep"]:
+            res = verify_external_rule(args.get("query", ""), olostep_key=olostep_key, invoice_date=inv_date)
+            citations.extend(res.get("citations", []))
+            if res.get("used_olostep"):
                 olostep_calls += 1
             return res
         return {"ok": True}
@@ -80,7 +83,7 @@ def investigate_finding(
                 "role": "user",
                 "content": (
                     f"Build a forensic dispute evidence brief for finding {finding['line_id']} "
-                    f"({finding['status']}, overcharge Rs {finding['overcharge']}) under contract {contract_ast.get('contract_title')}. "
+                    f"({finding['status']}, invoice date {inv_date}, overcharge Rs {finding['overcharge']}) under contract {contract_ast.get('contract_title')}. "
                     f"Call verify_contract_clause and lookup_external_evidence, then submit_forensic_brief."
                 ),
             }]
@@ -133,18 +136,28 @@ def investigate_finding(
     })
 
     t1 = time.perf_counter()
-    q = f"{finding.get('status', '')} {finding.get('metadata', {}).get('pincode', '')} {contract_ast.get('sac_hsn_code', '')}"
+    q = f"{finding.get('status', '')} {finding.get('metadata', {}).get('pincode', '')} {contract_ast.get('sac_hsn_code', '')} {contract_ast.get('service_category', '')}"
     e_out = run_tool("lookup_external_evidence", {"query": q})
     steps.append({
         "tool": "lookup_external_evidence",
-        "summary": f"{len(e_out['citations'])} external ref(s) via {'Olostep' if e_out['used_olostep'] else 'reference cache'}",
+        "summary": f"{len(e_out['citations'])} dated provenance ref(s) via {'Olostep' if e_out['used_olostep'] else 'reference cache'} ({e_out['determination']})",
         "latency_ms": round((time.perf_counter() - t1) * 1000, 1),
     })
 
+    if finding.get("status") == "UNABLE_TO_ESTABLISH":
+        strength = "UNABLE_TO_ESTABLISH"
+        action = "Do NOT raise vendor dispute yet. Approve or reject the ambiguous Rule IR node in Compiled Rules first."
+    elif finding.get("needs_human_review"):
+        strength = "NEEDS_HUMAN_CHECK"
+        action = "Review metro exemption / value threshold, then include in itemized Debit Note dispute pack."
+    else:
+        strength = "IRONCLAD"
+        action = "Include in itemized Debit Note dispute pack and reconcile against vendor settlement."
+
     return {
-        "summary": f"Contract breach under {finding.get('clause_id')} (Page {finding.get('clause_page')}): {finding.get('math_proof')}",
-        "dispute_strength": "NEEDS_HUMAN_CHECK" if finding.get("needs_human_review") else "IRONCLAD",
-        "recommended_action": "Include in itemized Debit Note dispute pack and deduct from pending vendor settlement.",
+        "summary": f"Contract analysis under {finding.get('clause_id')} (Page {finding.get('clause_page')}): {finding.get('math_proof')}",
+        "dispute_strength": strength,
+        "recommended_action": action,
         "mode": "deterministic_tools",
         "steps": steps,
         "citations": citations[:3],

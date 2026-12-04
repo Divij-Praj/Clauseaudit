@@ -34,8 +34,9 @@ export function FindingsWorkbench({ run, onDecision, onInvestigate }: Props) {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return run.findings.filter((f) => {
-      if (statusFilter === 'FLAGGED' && f.status === 'CLEAN') return false;
-      if (statusFilter !== 'FLAGGED' && statusFilter !== 'ALL' && f.status !== statusFilter) return false;
+      if (statusFilter === 'FLAGGED' && (f.status === 'CLEAN' || f.status === 'UNABLE_TO_ESTABLISH')) return false;
+      if (statusFilter === 'ABSTAINED' && f.status !== 'UNABLE_TO_ESTABLISH') return false;
+      if (statusFilter !== 'FLAGGED' && statusFilter !== 'ALL' && statusFilter !== 'ABSTAINED' && f.status !== statusFilter) return false;
       if (!q) return true;
       return (
         f.ref_no.toLowerCase().includes(q) ||
@@ -58,7 +59,13 @@ export function FindingsWorkbench({ run, onDecision, onInvestigate }: Props) {
     setStatusFilter(val);
     setPage(0);
     const firstMatch = run.findings.find((f) =>
-      val === 'FLAGGED' ? f.status !== 'CLEAN' : val === 'ALL' ? true : f.status === val,
+      val === 'FLAGGED'
+        ? f.status !== 'CLEAN' && f.status !== 'UNABLE_TO_ESTABLISH'
+        : val === 'ABSTAINED'
+        ? f.status === 'UNABLE_TO_ESTABLISH'
+        : val === 'ALL'
+        ? true
+        : f.status === val,
     );
     if (firstMatch) setSelectedId(firstMatch.finding_id);
   };
@@ -103,6 +110,19 @@ export function FindingsWorkbench({ run, onDecision, onInvestigate }: Props) {
             >
               Overcharges ({formatCount(run.counts.flagged_lines)})
             </button>
+            {(run.counts.abstained_lines ?? 0) > 0 && (
+              <button
+                type="button"
+                onClick={() => handleFilterChange('ABSTAINED')}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition tabular ${
+                  statusFilter === 'ABSTAINED'
+                    ? 'bg-[#9A5B13] text-white'
+                    : 'bg-[#FEF3E6] text-[#9A5B13] ring-1 ring-[#EED2A5]'
+                }`}
+              >
+                Abstained / Ambiguous ({run.counts.abstained_lines})
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handleFilterChange('ALL')}
@@ -114,20 +134,22 @@ export function FindingsWorkbench({ run, onDecision, onInvestigate }: Props) {
             >
               All Lines ({formatCount(run.counts.total_lines)})
             </button>
-            {run.breakdown.map((b) => (
-              <button
-                key={b.status}
-                type="button"
-                onClick={() => handleFilterChange(b.status)}
-                className={`rounded-full px-3 py-1 text-xs font-medium transition tabular ${
-                  statusFilter === b.status
-                    ? 'bg-[#1F4D3F] text-white'
-                    : 'bg-[#FAF8F4] text-[#38453F] ring-1 ring-[#E3DDD1] hover:bg-[#EFEBE2]'
-                }`}
-              >
-                {b.label} ({b.count}) · {formatINR(b.overcharge, true)}
-              </button>
-            ))}
+            {run.breakdown
+              .filter((b) => b.status !== 'UNABLE_TO_ESTABLISH')
+              .map((b) => (
+                <button
+                  key={b.status}
+                  type="button"
+                  onClick={() => handleFilterChange(b.status)}
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition tabular ${
+                    statusFilter === b.status
+                      ? 'bg-[#1F4D3F] text-white'
+                      : 'bg-[#FAF8F4] text-[#38453F] ring-1 ring-[#E3DDD1] hover:bg-[#EFEBE2]'
+                  }`}
+                >
+                  {b.label} ({b.count}) · {formatINR(b.overcharge, true)}
+                </button>
+              ))}
           </div>
 
           <div className="relative w-full shrink-0 lg:w-64">
@@ -148,7 +170,6 @@ export function FindingsWorkbench({ run, onDecision, onInvestigate }: Props) {
 
       {/* Main Split: Line Table + Forensic Proof Panel */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Table */}
         <div className="flex flex-col overflow-hidden rounded-xl border border-[#E3DDD1] bg-white shadow-xs lg:col-span-7">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -172,15 +193,12 @@ export function FindingsWorkbench({ run, onDecision, onInvestigate }: Props) {
                   pageRows.map((row) => {
                     const isSel = selected?.finding_id === row.finding_id;
                     const isClean = row.status === 'CLEAN';
+                    const isAbstain = row.status === 'UNABLE_TO_ESTABLISH';
                     return (
                       <tr
                         key={row.finding_id}
                         onClick={() => setSelectedId(row.finding_id)}
-                        className={`cursor-pointer transition ${
-                          isSel
-                            ? 'bg-[#EEF4F0]'
-                            : 'hover:bg-[#FAF8F4]'
-                        }`}
+                        className={`cursor-pointer transition ${isSel ? 'bg-[#EEF4F0]' : 'hover:bg-[#FAF8F4]'}`}
                       >
                         <td className="px-3.5 py-2.5">
                           <div className="font-mono font-medium text-[#14231F]">{row.ref_no}</div>
@@ -192,7 +210,7 @@ export function FindingsWorkbench({ run, onDecision, onInvestigate }: Props) {
                               className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${
                                 isClean
                                   ? 'bg-[#EAF3EC] text-[#1F4D3F]'
-                                  : row.needs_human_review
+                                  : isAbstain || row.needs_human_review
                                   ? 'bg-[#FEF3E6] text-[#9A5B13]'
                                   : 'bg-[#FBECE6] text-[#B4532A]'
                               }`}
@@ -207,7 +225,7 @@ export function FindingsWorkbench({ run, onDecision, onInvestigate }: Props) {
                           </div>
                           {!isClean && (
                             <div className="mt-0.5 font-mono text-[10px] text-[#5A6560]">
-                              {row.clause_id} (p.{row.clause_page})
+                              {row.clause_id} (p.{row.clause_page}) · Conf {Math.round((row.confidence ?? 0.99) * 100)}%
                             </div>
                           )}
                         </td>
@@ -232,7 +250,6 @@ export function FindingsWorkbench({ run, onDecision, onInvestigate }: Props) {
             </table>
           </div>
 
-          {/* Pagination Footer */}
           <div className="mt-auto flex items-center justify-between border-t border-[#E3DDD1] bg-[#FAF8F4] px-3.5 py-2 text-xs text-[#5A6560] tabular">
             <span>
               Showing {filtered.length === 0 ? 0 : safePage * PAGE_SIZE + 1}–
@@ -269,7 +286,7 @@ export function FindingsWorkbench({ run, onDecision, onInvestigate }: Props) {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="font-mono text-xs text-[#5A6560]">
-                    Line {selected.line_id} · {selected.line_date}
+                    Line {selected.line_id} · {selected.line_date} · Conf {Math.round((selected.confidence ?? 0.99) * 100)}%
                   </div>
                   <h3 className="mt-0.5 font-mono text-lg font-semibold text-[#14231F]">
                     {selected.ref_no}
@@ -279,6 +296,8 @@ export function FindingsWorkbench({ run, onDecision, onInvestigate }: Props) {
                   className={`rounded-full px-2.5 py-1 text-xs font-medium ${
                     selected.status === 'CLEAN'
                       ? 'bg-[#EAF3EC] text-[#1F4D3F]'
+                      : selected.status === 'UNABLE_TO_ESTABLISH'
+                      ? 'bg-[#FEF3E6] text-[#9A5B13]'
                       : 'bg-[#FBECE6] text-[#B4532A]'
                   }`}
                 >
@@ -312,7 +331,24 @@ export function FindingsWorkbench({ run, onDecision, onInvestigate }: Props) {
                 </div>
               </div>
 
-              {/* Deterministic Math Proof */}
+              {/* Commercial vs Statutory Tax Separation */}
+              {selected.overcharge > 0 && (
+                <div className="flex items-center justify-between rounded-lg border border-[#EAE4D8] bg-[#FAF8F4] px-3 py-2 text-[11px] tabular">
+                  <span className="text-[#5A6560]">
+                    Commercial Rate Error:{' '}
+                    <strong className="font-mono text-[#14231F]">
+                      {formatINR(selected.commercial_overcharge ?? selected.overcharge)}
+                    </strong>
+                  </span>
+                  <span className="text-[#5A6560]">
+                    Statutory Tax Mismatch:{' '}
+                    <strong className="font-mono text-[#14231F]">
+                      {formatINR(selected.tax_overcharge ?? 0)}
+                    </strong>
+                  </span>
+                </div>
+              )}
+
               <div>
                 <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#5A6560]">
                   Deterministic Arithmetic Proof
@@ -322,7 +358,6 @@ export function FindingsWorkbench({ run, onDecision, onInvestigate }: Props) {
                 </p>
               </div>
 
-              {/* Cited Contract Clause */}
               {selected.clause_id && (
                 <div>
                   <div className="mb-1 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[#5A6560]">
@@ -337,19 +372,17 @@ export function FindingsWorkbench({ run, onDecision, onInvestigate }: Props) {
                 </div>
               )}
 
-              {/* Needs Review Callout */}
               {selected.needs_human_review && (
                 <div className="flex items-start gap-2 rounded-lg border border-[#EED2A5] bg-[#FEF8ED] p-3 text-xs text-[#804B0E]">
                   <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
                   <div>
-                    <div className="font-semibold">Partner Sign-Off Flagged</div>
-                    <div>{selected.review_reason || 'High-value exception threshold triggered.'}</div>
+                    <div className="font-semibold">Partner Sign-Off Required</div>
+                    <div>{selected.review_reason || 'Ambiguity or high-value exception triggered.'}</div>
                   </div>
                 </div>
               )}
 
-              {/* Partner Decision Buttons */}
-              {selected.status !== 'CLEAN' && (
+              {selected.status !== 'CLEAN' && selected.status !== 'UNABLE_TO_ESTABLISH' && (
                 <div className="space-y-2 border-t border-[#EEE9DE] pt-3">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-medium text-[#5A6560]">Audit Partner Decision</span>
@@ -400,12 +433,12 @@ export function FindingsWorkbench({ run, onDecision, onInvestigate }: Props) {
                 </div>
               )}
 
-              {/* Forensic Investigation & Olostep / CBIC Verification */}
+              {/* Statutory Verification w/ Provenance */}
               <div className="space-y-2.5 border-t border-[#EEE9DE] pt-3">
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#14231F]">
                     <FileSearch className="h-3.5 w-3.5 text-[#1F4D3F]" />
-                    Statutory & Evidence Verification
+                    Dated Statutory & Evidence Provenance
                   </span>
                   <button
                     type="button"
@@ -447,9 +480,12 @@ export function FindingsWorkbench({ run, onDecision, onInvestigate }: Props) {
                               <span className="truncate">{cit.title}</span>
                               <ExternalLink className="h-3 w-3 shrink-0" />
                             </div>
-                            <div className="mt-0.5 line-clamp-2 text-[11px] text-[#5A6560]">
-                              {cit.snippet}
+                            <div className="mt-1 flex flex-wrap gap-1.5 font-mono text-[10px] text-[#5A6560]">
+                              {cit.doc_id && <span className="rounded bg-[#EFEBE2] px-1">{cit.doc_id}</span>}
+                              {cit.source_tier && <span className="rounded bg-[#EAF3EC] px-1 text-[#1F4D3F]">{cit.source_tier}</span>}
+                              {cit.effective_from && <span>eff. {cit.effective_from}</span>}
                             </div>
+                            <div className="mt-1 line-clamp-2 text-[11px] text-[#5A6560]">{cit.snippet}</div>
                           </a>
                         ))}
                       </div>
@@ -457,7 +493,7 @@ export function FindingsWorkbench({ run, onDecision, onInvestigate }: Props) {
                   </div>
                 ) : (
                   <p className="text-xs text-[#7B8580]">
-                    Click "Verify Rule" to cross-check CBIC GST notifications, India Post metro pincode zones, or PPAC fuel index.
+                    Click "Verify Rule" to check dated CBIC Time-of-Supply circulars (including 2025-09-22 GTA changes), India Post metro codes, or PPAC fuel index.
                   </p>
                 )}
               </div>

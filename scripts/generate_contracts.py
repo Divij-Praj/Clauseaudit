@@ -29,10 +29,10 @@ def write_freight_contract_pdf(path: str):
 
     # Page 1: Parties & General Governance
     c.setFont("Helvetica-Bold", 15)
-    c.drawString(45, H - 55, "MASTER FREIGHT & 3PL SERVICES RATE AGREEMENT")
+    c.drawString(45, H - 55, "MASTER GTA ROAD FREIGHT RATE AGREEMENT")
     c.setFont("Helvetica", 10)
     c.drawString(45, H - 78, "Contract ID: MSA-DEL-2026-09  |  Effective: 2026-04-01 to 2027-03-31")
-    c.drawString(45, H - 96, "Service Provider: SwiftHaul Express Logistics Pvt Ltd")
+    c.drawString(45, H - 96, "Transport Agency: SwiftHaul Roadways & GTA Pvt Ltd")
     c.drawString(45, H - 112, "Vendor GSTIN: 27AABCS8412L1Z4  |  Billing: billing@swifthaul.in  |  +91 9820011223")
     c.drawString(45, H - 128, "Client: Vedic Naturals D2C Pvt Ltd (GSTIN: 08AABCV2910M1Z4)")
     c.line(45, H - 142, W - 45, H - 142)
@@ -80,7 +80,7 @@ def write_freight_contract_pdf(path: str):
     c.setFont("Helvetica-Bold", 11)
     c.drawString(45, H - 125, "Clause 7.2 Statutory GST & SAC Classification")
     c.setFont("Helvetica", 10)
-    c.drawString(45, H - 145, "GTA Services under SAC 996511 shall be billed at GST @ 5.0% under contracted rate terms.")
+    c.drawString(45, H - 145, "GTA Services under SAC 996511 shall be billed at GST @ 5.0% without ITC (post 2025-09-22 CBIC rules).")
     c.save()
 
 
@@ -174,7 +174,7 @@ def build_freight_dataset(out_dir: str, n: int = 1200, seed: int = 42):
             if cod_amt > 0:
                 b_cod = max(35.0, round(cod_amt * 0.015, 2))
         elif kind == "GST_RATE_OVERCHARGE":
-            b_gst_pct = 12.0
+            b_gst_pct = rng.choice([18.0, 12.0])  # unauthorized 18% with-ITC FCM or discontinued 12% post-2025-09-22 slab
 
         b_fwd = round(ZONES[b_zone]["base"] + max(0, b_slabs - 1) * ZONES[b_zone]["addl"], 2)
         b_fuel = round(b_fwd * (b_fuel_pct / 100.0), 2)

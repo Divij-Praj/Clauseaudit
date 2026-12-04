@@ -164,6 +164,18 @@ export function App() {
     await refreshActiveRun();
   };
 
+  const handleRuleDecision = async (ruleId: string, status: 'APPROVED' | 'REJECTED') => {
+    if (!run) return;
+    const res = await api.decideRuleIR(run.run_id, ruleId, status);
+    setRun(res.run);
+  };
+
+  const handleReconcile = async (settlementRef: string) => {
+    if (!run) return;
+    await api.reconcileDispute(run.run_id, settlementRef);
+    await refreshActiveRun();
+  };
+
   return (
     <div className="min-h-screen bg-[#F7F5F0] pb-24 text-[#14231F] md:pb-12">
       {/* Masthead */}
@@ -177,11 +189,11 @@ export function App() {
               <div className="flex items-center gap-2">
                 <span className="font-serif text-xl tracking-tight text-[#14231F]">ClauseAudit</span>
                 <span className="hidden rounded-full bg-[#EFEBE2] px-2 py-0.5 font-mono text-[10px] font-medium text-[#5A6560] sm:inline-block">
-                  20% CONTINGENCY AUDIT FIRM
+                  20% ON REALIZED RECOVERY
                 </span>
               </div>
               <p className="text-[11px] text-[#5A6560]">
-                Contract-to-Code Vendor Billing & Freight Recovery Engine
+                Rule-IR Logistics & Freight Billing Recovery Firm (Procurement Expansion Ready)
               </p>
             </div>
           </div>
@@ -256,7 +268,7 @@ export function App() {
                 }`}
               >
                 {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Truck className="h-3.5 w-3.5" />}
-                3PL Freight (1,206 AWBs)
+                GTA Freight (1,206 AWBs)
               </button>
               <button
                 type="button"
@@ -269,7 +281,7 @@ export function App() {
                 }`}
               >
                 {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Package className="h-3.5 w-3.5" />}
-                Raw Material (300 POs)
+                Procurement Expansion (300 POs)
               </button>
               <button
                 type="button"
@@ -367,13 +379,13 @@ export function App() {
 
             <div className="rounded-xl border border-[#E3DDD1] bg-white p-4 shadow-xs">
               <div className="text-[11px] font-medium uppercase tracking-wider text-[#5A6560]">
-                Firm Contingency (20%)
+                Firm Fee on Realized Cash (20%)
               </div>
               <div className="mt-1 font-mono text-2xl font-semibold tabular text-[#14231F]">
-                {formatINR(run.economics.firm_contingency_20pct)}
+                {formatINR(run.economics.firm_contingency_earned)}
               </div>
               <div className="mt-1 text-xs text-[#1F4D3F] tabular">
-                Settled Cash Earned: {formatINR(run.economics.firm_contingency_earned)}
+                Potential 20%: {formatINR(run.economics.firm_contingency_20pct)} · Stage: {run.economics.recovery_stage || 'VALIDATED'}
               </div>
             </div>
 
@@ -442,12 +454,13 @@ export function App() {
             onInvestigate={handleInvestigate}
           />
         )}
-        {run && tab === 'compiler' && <CompilerView run={run} />}
+        {run && tab === 'compiler' && <CompilerView run={run} onRuleDecision={handleRuleDecision} />}
         {run && tab === 'disputes' && (
           <DisputesView
             run={run}
             onDispatch={handleDispatch}
             onVendorReply={handleVendorReply}
+            onReconcile={handleReconcile}
           />
         )}
       </main>

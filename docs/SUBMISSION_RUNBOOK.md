@@ -1,45 +1,37 @@
-# ClauseAudit — Homingo Edition 01 Submission & Demo Runbook
+# ClauseAudit — Homingo Edition 01 Submission & 2-Minute Judge Demo Runbook
 
-**Deadline:** Sunday, **Dec 6, 2026, 11:59 PM IST** (Submissions open Dec 4–6 and stay editable until deadline; shortlisting runs Dec 7–12).
-
----
-
-## 1. Pre-Submission Checklist (`hackathon.homingo.co.in/me`)
-
-- [ ] **Problem Statements Mapped:** Highlight **A2 ("The full-stack AI firm")** and **B1 ("Replace a department, not a task")** in your Homingo submission form.
-- [ ] **GitHub Repository (Public):** Push this repository clean with zero private/real customer PII (`data/` contains only synthetic rate cards and fictitious GSTINs).
-- [ ] **AI Tools & Libraries Disclosure:** Included explicitly in [`README.md`](../README.md) as required by Homingo rules.
-- [ ] **Keploy Partner Verify:** Star the Keploy repo and verify on your `/me` profile if claiming Keploy partner eligibility.
-- [ ] **Olostep Partner Credits:** Redeem `HMNG5KL` (`OLOSTEP_API_KEY`) if adding live CBIC/India Post scraping in production (`render.yaml`).
-- [ ] **n8n Partner Coupon Note:** Press **"Get Coupon" ONCE** if redeeming — do not double-click.
-- [ ] **Optional Live Deployment:** Deploy `render.yaml` on Render (Singapore region, Docker runtime) or record from `http://127.0.0.1:8000`.
-- [ ] **2-Minute Unlisted Demo Video:** Upload crisp 1080p screen recording to YouTube (Unlisted) or Loom before submitting.
+**Deadline:** Sunday, **Dec 6, 2026, 11:59 PM IST** (`hackathon.homingo.co.in/me`).
 
 ---
 
-## 2. Two-Minute Demo Script (Judges & Founders)
+## 1. Pre-Submission Checklist
 
-### `0:00 – 0:20` | The Thesis (Stop Building Wrappers)
-> *"Indian D2C brands and mid-market manufacturers lose 2–4% of gross margin every month to 3PL courier overbilling and raw-material vendor rate slippage — fake ODA fees on Mumbai/Delhi metro pincodes, inflated L×B×H/4000 volumetric divisors, 12% vs 5% GTA GST errors, and missed 10+1 free schemes. Finance teams don't audit every line because auditing 1,200 AWBs manually takes days. Passing a CSV into an LLM fails too — LLMs hallucinate multi-slab freight math and cost tokens on every line."*
-> *"ClauseAudit is an **autonomous Contract-to-Code Vendor Audit Firm** built on a **20% contingency fee**: zero upfront SaaS fee; we earn 20% only on Credit Notes recovered."*
+- [ ] Map clearly to **A2 ("The full-stack AI firm")** & **B1 ("Replace a department, not a task")** — positioned cleanly with **Logistics / GTA Freight Billing Audit** as the core wedge and **Procurement PO Audit** as expansion.
+- [ ] Verify public GitHub repo has **zero real PII** (100% synthetic datasets in `data/`).
+- [ ] Confirm Keploy repo star verify on `/me`, Olostep `HMNG5KL` if using live web search, and n8n coupon ("press once only").
+- [ ] Highlight in submission notes: *Benchmarks are synthetic/unseen-template validated; immediate next milestone is a 3-month real D2C + GTA carrier pilot with CA sign-off.*
 
-### `0:20 – 0:55` | Signature Mechanism: Contract-to-Code + RAME Safety Verifier
-- Show the **3PL Freight (1,206 AWBs)** run (`₹7,685.35` recoverable out of `₹260,409.49` billed — audited in ~35 ms).
-- Click **`Compiled Rules (Contract-to-Code)`**:
-  - Point to **Left (`Source PDF Clauses`)**: *Clause 2.1* (Zone rates), *Clause 3.2* (`L×B×H/5000`), *Clause 4.1* (`ODA excluded on 11/40/56 metro prefixes`), *Clause 5.1* (`SAC 996511 5% GST`).
-  - Point to **Top Strip (`5/5 Safety Invariants Verified`)**: GST legality, monotonic zone pricing, volumetric divisor bounds — verified *before* touching a single rupee.
-  - Point to **Right (`compiled_auditor_bluedart.py`)**: Compiled **once** into deterministic Python. Zero LLM calls during billing audit, zero arithmetic drift.
+---
 
-### `0:55 – 1:30` | Forensic Line Proof + Statutory Evidence + Partner Approval
-- Switch to **`Overcharges & Proof (114)`**.
-- Click a `Fake ODA on Metro Pincode` or `GST Slab Overbilling (12% vs 5%)` row.
-- Show **Billed vs Contract Due vs Recoverable ₹** decomposition and exact verbatim clause quote.
-- Click **`Verify Rule`** to pull statutory evidence (CBIC Notification 11/2017-CT(R) SAC 996511 / India Post Metro prefix 40 Mumbai) via Olostep/reference cache.
-- Click **`Approve Dispute`** (`APPROVED_DISPUTE`) to log human partner sign-off in SQLite audit traces.
+## 2. Two-Minute Live Demo Script
 
-### `1:30 – 2:00` | Closed-Loop Credit Note Recovery & Multi-Vertical Generalization
-- Switch to **`Debit Notes & Credit Recovery`**:
-  - Show the `80% Client Savings / 20% ClauseAudit Contingency` split and toggle **English Formal Email** ↔ **Hindi/Hinglish WhatsApp Draft**.
-  - Click **`Preset: Hinglish Credit Note`** (`"CN-2026-8842 issue kar diya hai for Rs 7685.35..."`) and hit **`Process Vendor Reply`** -> watch **`Credit Note Recovered ₹`** and **`Earned Firm Fee (20%)`** jump to **₹7,685.35 / ₹1,537.07** live!
-  - Point out **`Download 5-Sheet CA Excel (.xlsx)`** ready for Tally/CA journal voucher import.
-- Finish by clicking **`Raw Material (300 POs)`** (`Bharat Precision Auto`) to show the exact same engine generalizing to manufacturing BOM contracts (SKU rate hikes, missed `Buy 10 Get 1 Free` schemes, monthly volume rebate omissions, unagreed freight charges) + open **`Engine & Proof`** showing **10,050 held-out billing lines at 100.0% accuracy & 0 false alarms**.
+### `0:00 – 0:25` | Problem, Wedge & Contingency Firm Economics
+- Show **GTA Freight (`1,206 AWBs`)**: `₹7,697.90` recoverable across `114` breached consignments out of `₹2,60,055.93` billed (`~2.96%` leakage, audited in `~41 ms`).
+- Note the business model alignment: zero upfront retainer; client keeps **80%** and ClauseAudit recognizes **20%** **only after Credit Note utilization & cash realization**.
+
+### `0:25 – 0:55` | Rule IR + Approval Gate + Zero-`exec()` Safety
+- Open **`Compiled Rules (Contract-to-Code)`**:
+  - Point to **`8/8 Invariants & Statutory Checks Passed`**: explicitly includes CBIC service classification (`SAC 996511` GTA vs `SAC 996812` Courier `18%`), post-`2025-09-22` GST reform compliance, and **Zero `eval()`/`exec()` Restricted Whitelisted DSL**.
+  - Show the **`Rule IR & Approval Gate`** cards (`ZONE_001`, `VOL_002`, `ODA_005`, `GST_006`) with confidence scores, effective dates, and interactive `PENDING_APPROVAL -> Approve & Re-Audit` controls when clauses reference missing Annexures.
+
+### `0:55 – 1:25` | Commercial vs Tax Decomposition + Dated Provenance
+- On **`Overcharges & Proof`**, select a finding (`Bogus ODA on Metro Pincode` or `Wrong SAC / HSN GST Rate`):
+  - Show **Commercial Rate Error ₹ vs Statutory Tax Mismatch ₹** separated cleanly.
+  - Click **`Re-Verify (Olostep/CBIC)`** to show **dated citation provenance** (`doc_id`, `effective_from`, `source_tier`, `content_hash`).
+
+### `1:25 – 2:00` | 8-Stage Recovery Realization & Expansion Proof
+- Open **`Debit Notes & Credit Recovery`**:
+  - Show the stage bar (`Validated -> Submitted -> Accepted -> CN Issued -> Cash Realized & Fee Earned`).
+  - Click **`Process Vendor Reply`** with Hinglish Credit Note (`CN-2026-8842`) -> highlight **Credit Note Issued = ₹7,697.90** while **Cash Realized & Firm Fee Earned stay ₹0.00** (document $\neq$ cash!).
+  - Click **`Reconcile Settlement & Earn Fee`** (`NEFT-SETTLE-2026-11`) -> watch **Cash Realized = ₹7,697.90** and **Firm Fee Earned (20%) = ₹1,539.58** unlock live!
+- Close on **`Engine & Proof`** showing the unseen paraphrased template (`divisor=4500`, pre/post `2025-09-22` GST, `₹0.00` MAE) + **`Adversarial Abstain`** (`10` missing-Annexure lines safely output `UNABLE_TO_ESTABLISH` with `0` false claims) + **`Procurement Expansion (300 POs)`** button.

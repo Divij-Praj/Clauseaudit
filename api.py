@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from clauseaudit.agent import investigate_finding
 from clauseaudit.disputes import read_dispute_reply
-from clauseaudit.pipeline import build_dispute_excel, execute_audit
+from clauseaudit.pipeline import build_dispute_excel, execute_audit, reapply_rule_ir_decision
 from clauseaudit.store import AuditStore
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -65,6 +65,16 @@ class VendorReplyWebhook(BaseModel):
     run_id: str
     text: str
     use_llm: bool = False
+
+
+class RuleIRDecisionRequest(BaseModel):
+    approval_status: str = "APPROVED"
+
+
+class ReconcileRequest(BaseModel):
+    run_id: str
+    settlement_ref: str = "NEFT-SETTLE-2026-11"
+    realized_amount: Optional[float] = None
 
 
 @app.get("/v1/health")
@@ -123,9 +133,9 @@ def run_demo_audit(
     csv_bytes = open(os.path.join(pack_dir, "billing.csv"), "rb").read()
     gt_path = os.path.join(pack_dir, "ground_truth.csv")
     label = (
-        "BharatPack Supply Contract · 300 Invoice Lines"
+        "BharatPack Supply Contract · 300 PO Lines (Expansion Vertical)"
         if pack == "supply_pack"
-        else "SwiftHaul Freight MSA · 1,200+ Shipments"
+        else "SwiftHaul GTA Freight MSA · 1,200+ Consignments"
     )
     return execute_audit(
         store=store,
@@ -227,6 +237,24 @@ def webhook_vendor_reply(
     reply["text"] = req.text
     store.update_dispute_state(req.run_id, reply_obj=reply)
     return {"ok": True, "reply": reply}
+
+
+@app.post("/v1/disputes/reconcile")
+def reconcile_dispute(req: ReconcileRequest):
+    updated = store.reconcile_credit_note(
+        req.run_id, settlement_ref=req.settlement_ref, realized_amount=req.realized_amount
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Audit run or dispute pack not found")
+    return {"ok": True, "economics": updated["economics"], "dispute_pack": updated["dispute_pack"]}
+
+
+@app.post("/v1/runs/{run_id}/rules/{rule_id}/decision")
+def decide_rule_ir(run_id: str, rule_id: str, req: RuleIRDecisionRequest):
+    updated = reapply_rule_ir_decision(store, run_id, rule_id, req.approval_status)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Run or Rule IR not found")
+    return {"ok": True, "run": updated}
 
 
 @app.get("/v1/benchmarks")

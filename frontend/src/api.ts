@@ -44,10 +44,7 @@ export const api = {
       body: JSON.stringify(params),
     }),
 
-  uploadAudit: (
-    formData: FormData,
-    keys?: ApiKeys,
-  ) =>
+  uploadAudit: (formData: FormData, keys?: ApiKeys) =>
     jsonFetch<AuditRun>('/v1/audit', {
       method: 'POST',
       headers: keyHeaders(keys),
@@ -61,6 +58,16 @@ export const api = {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ decision }),
+      },
+    ),
+
+  decideRuleIR: (runId: string, ruleId: string, approvalStatus: 'APPROVED' | 'REJECTED') =>
+    jsonFetch<{ ok: boolean; run: AuditRun }>(
+      `/v1/runs/${encodeURIComponent(runId)}/rules/${encodeURIComponent(ruleId)}/decision`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ approval_status: approvalStatus }),
       },
     ),
 
@@ -87,6 +94,16 @@ export const api = {
       headers: { 'Content-Type': 'application/json', ...keyHeaders(keys) },
       body: JSON.stringify({ run_id: runId, text, use_llm: useLlm }),
     }),
+
+  reconcileDispute: (runId: string, settlementRef: string, realizedAmount?: number) =>
+    jsonFetch<{ ok: boolean; economics: AuditRun['economics']; dispute_pack: AuditRun['dispute_pack'] }>(
+      '/v1/disputes/reconcile',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ run_id: runId, settlement_ref: settlementRef, realized_amount: realizedAmount ?? null }),
+      },
+    ),
 
   exportUrl: (runId: string) => `/v1/runs/${encodeURIComponent(runId)}/export.xlsx`,
 };

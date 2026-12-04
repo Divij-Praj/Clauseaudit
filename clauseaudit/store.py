@@ -1,9 +1,8 @@
-"""SQLite persistent audit firm store: contracts cache, idempotent audit runs, decisions, and traces."""
+"""SQLite persistent audit firm store: contracts cache, idempotent runs, decisions, Rule IR state & recovery ledger."""
 import json
 import os
 import sqlite3
 import threading
-import uuid
 from datetime import datetime, timezone
 
 
@@ -52,6 +51,10 @@ class AuditStore:
                     idempotency_key TEXT NOT NULL,
                     created_at TEXT NOT NULL,
                     response_json TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS run_inputs (
+                    run_id TEXT PRIMARY KEY,
+                    csv_bytes BLOB NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_runs_idemp ON runs(client_id, idempotency_key);
                 CREATE TABLE IF NOT EXISTS findings (
@@ -122,7 +125,7 @@ class AuditStore:
                 data["idempotent_hit"] = True
             return data
 
-    def save_run(self, payload: dict, traces: list[dict]):
+    def save_run(self, payload: dict, traces: list[dict], csv_bytes: bytes | None = None):
         run_id = payload["run_id"]
         now = _now()
         with self._lock, self.conn:
@@ -151,6 +154,43 @@ class AuditStore:
                 "INSERT INTO runs(run_id, client_id, idempotency_key, created_at, response_json) VALUES (?,?,?,?,?)",
                 (run_id, payload["client"]["client_id"], payload.get("idempotency_key", ""), now, json.dumps(payload)),
             )
+            if csv_bytes is not None:
+                self.conn.execute(
+                    "INSERT OR REPLACE INTO run_inputs(run_id, csv_bytes) VALUES (?,?)",
+                    (run_id, csv_bytes),
+                )
+
+    def get_run_csv(self, run_id: str) -> bytes | None:
+        with self._lock:
+            r = self.conn.execute("SELECT csv_bytes FROM run_inputs WHERE run_id=?", (run_id,)).fetchone()
+            return bytes(r["csv_bytes"]) if r else None
+
+    def replace_run_payload(self, run_id: str, payload: dict, extra_traces: list[dict] | None = None):
+        now = _now()
+        with self._lock, self.conn:
+            self.conn.execute("DELETE FROM findings WHERE run_id=?", (run_id,))
+            for f in payload.get("findings", []):
+                self.conn.execute(
+                    """INSERT INTO findings(finding_id, run_id, line_id, human_decision, investigation_json, updated_at)
+                       VALUES (?,?,?,?,?,?)""",
+                    (
+                        f["finding_id"], run_id, f["line_id"],
+                        f.get("human_decision") or "",
+                        json.dumps(f["investigation"]) if f.get("investigation") else "",
+                        now,
+                    ),
+                )
+            for tr in extra_traces or []:
+                self.conn.execute(
+                    """INSERT INTO traces(run_id, ref_id, step, actor, status, latency_ms, tokens, detail_json, created_at)
+                       VALUES (?,?,?,?,?,?,?,?,?)""",
+                    (
+                        run_id, tr["ref_id"], tr["step"], tr["actor"], tr["status"],
+                        tr.get("latency_ms", 0.0), tr.get("tokens", 0), json.dumps(tr.get("detail", {})), now,
+                    ),
+                )
+            payload["traces"] = self._list_traces_locked(run_id)
+            self.conn.execute("UPDATE runs SET response_json=? WHERE run_id=?", (json.dumps(payload), run_id))
 
     def _list_traces_locked(self, run_id: str) -> list[dict]:
         rows = self.conn.execute("SELECT * FROM traces WHERE run_id=? ORDER BY trace_id ASC", (run_id,)).fetchall()
@@ -250,6 +290,8 @@ class AuditStore:
             if dp:
                 if dispatch_status:
                     dp["dispatch_status"] = dispatch_status
+                    dp["recovery_stage"] = "SUBMITTED"
+                    data["economics"]["recovery_stage"] = "SUBMITTED"
                     self.conn.execute(
                         """INSERT INTO traces(run_id, ref_id, step, actor, status, latency_ms, tokens, detail_json, created_at)
                            VALUES (?,?,?,?,?,?,?,?,?)""",
@@ -257,15 +299,82 @@ class AuditStore:
                     )
                 if reply_obj:
                     dp["reply"] = reply_obj
-                    if reply_obj["class"] in ("CN_ISSUED", "ACCEPTED"):
-                        rec = float(reply_obj.get("recovered_amount") or 0.0)
-                        dp["credit_note_recovered"] = rec if rec > 0 else dp["total_overcharge"]
-                    data["economics"]["recovered_amount"] = dp["credit_note_recovered"]
-                    data["economics"]["firm_contingency_earned"] = round(dp["credit_note_recovered"] * 0.20, 2)
+                    cls = reply_obj["class"]
+                    if cls == "CN_ISSUED":
+                        rec = float(reply_obj.get("recovered_amount") or 0.0) or dp["total_overcharge"]
+                        dp["recovery_stage"] = "CN_ISSUED"
+                        dp["cn_issued_amount"] = round(rec, 2)
+                        dp["firm_contingency_pending"] = round(rec * 0.20, 2)
+                        # Credit note issued != cash realized yet! Wait for settlement utilization.
+                        dp["cash_realized_amount"] = 0.0
+                        dp["firm_contingency_earned"] = 0.0
+                        dp["credit_note_recovered"] = round(rec, 2)
+                        dp["dispatch_status"] = f"CN Issued ({reply_obj.get('cn_no') or 'Ref'}) · Pending Settlement"
+                    elif cls == "ACCEPTED":
+                        rec = float(reply_obj.get("recovered_amount") or 0.0) or dp["total_overcharge"]
+                        dp["recovery_stage"] = "VENDOR_ACCEPTED"
+                        dp["cn_issued_amount"] = round(rec, 2)
+                        dp["firm_contingency_pending"] = round(rec * 0.20, 2)
+                        dp["dispatch_status"] = "Vendor Accepted · Awaiting Credit Note"
+                    elif cls == "CONTESTED":
+                        dp["recovery_stage"] = "SUBMITTED"
+                        dp["cn_issued_amount"] = 0.0
+                        dp["firm_contingency_pending"] = 0.0
+                        dp["cash_realized_amount"] = 0.0
+                        dp["firm_contingency_earned"] = 0.0
+                        dp["credit_note_recovered"] = 0.0
+                        dp["dispatch_status"] = "Contested by Vendor · Partner Escalation"
+
+                    data["economics"]["recovery_stage"] = dp["recovery_stage"]
+                    data["economics"]["cn_issued_amount"] = dp["cn_issued_amount"]
+                    data["economics"]["cash_realized_amount"] = dp["cash_realized_amount"]
+                    data["economics"]["firm_contingency_pending"] = dp["firm_contingency_pending"]
+                    data["economics"]["firm_contingency_earned"] = dp["firm_contingency_earned"]
+                    data["economics"]["recovered_amount"] = dp["cash_realized_amount"]
                     self.conn.execute(
                         """INSERT INTO traces(run_id, ref_id, step, actor, status, latency_ms, tokens, detail_json, created_at)
                            VALUES (?,?,?,?,?,?,?,?,?)""",
-                        (run_id, dp["dispute_id"], "VENDOR_DISPUTE_REPLY", "CLAUDE_AGENT" if "llm" in reply_obj.get("method", "") else "WEBHOOK", reply_obj["class"], 0.0, 0, json.dumps(reply_obj), _now()),
+                        (run_id, dp["dispute_id"], "VENDOR_DISPUTE_REPLY", "CLAUDE_AGENT" if "llm" in reply_obj.get("method", "") else "WEBHOOK", cls, 0.0, 0, json.dumps(reply_obj), _now()),
                     )
                 self.conn.execute("UPDATE runs SET response_json=? WHERE run_id=?", (json.dumps(data), run_id))
+            return self.load_run(run_id)
+
+    def reconcile_credit_note(self, run_id: str, settlement_ref: str = "NEFT-SETTLE-2026-11", realized_amount: float | None = None):
+        with self._lock, self.conn:
+            r = self.conn.execute("SELECT response_json FROM runs WHERE run_id=?", (run_id,)).fetchone()
+            if not r:
+                return None
+            data = json.loads(r["response_json"])
+            dp = data.get("dispute_pack")
+            if not dp:
+                return None
+            amt = float(realized_amount) if realized_amount and realized_amount > 0 else float(
+                dp.get("cn_issued_amount") or dp["total_overcharge"]
+            )
+            amt = round(amt, 2)
+            fee = round(amt * 0.20, 2)
+            dp["recovery_stage"] = "FEE_EARNED"
+            dp["settlement_ref"] = settlement_ref
+            dp["cn_issued_amount"] = max(amt, float(dp.get("cn_issued_amount") or 0.0))
+            dp["cash_realized_amount"] = amt
+            dp["credit_note_recovered"] = amt
+            dp["firm_contingency_pending"] = 0.0
+            dp["firm_contingency_earned"] = fee
+            dp["dispatch_status"] = f"Cash Realized & Settled ({settlement_ref})"
+
+            econ = data["economics"]
+            econ["recovery_stage"] = "FEE_EARNED"
+            econ["cn_issued_amount"] = dp["cn_issued_amount"]
+            econ["cash_realized_amount"] = amt
+            econ["recovered_amount"] = amt
+            econ["firm_contingency_pending"] = 0.0
+            econ["firm_contingency_earned"] = fee
+
+            self.conn.execute(
+                """INSERT INTO traces(run_id, ref_id, step, actor, status, latency_ms, tokens, detail_json, created_at)
+                   VALUES (?,?,?,?,?,?,?,?,?)""",
+                (run_id, settlement_ref, "CREDIT_NOTE_RECONCILED", "FINANCE_LEDGER", "FEE_EARNED", 0.0, 0,
+                 json.dumps({"cash_realized": amt, "firm_fee_20pct": fee}), _now()),
+            )
+            self.conn.execute("UPDATE runs SET response_json=? WHERE run_id=?", (json.dumps(data), run_id))
             return self.load_run(run_id)

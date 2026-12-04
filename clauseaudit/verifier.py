@@ -1,11 +1,12 @@
-"""RAME-style Pre-Execution Sandbox Verifier for compiled contract rules."""
+"""Pre-Execution Sandbox Verifier for ContractRuleAST & Rule IR (Zero dynamic exec)."""
 from .ast_schema import ContractRuleAST
+from .gst_engine import validate_contract_gst_spec
 
 VALID_GST_SLABS = {0.0, 5.0, 12.0, 18.0, 28.0}
 
 
 def verify_compiled_ast(ast: ContractRuleAST) -> dict:
-    """Verify deterministic safety invariants on a compiled ContractRuleAST before auditing money."""
+    """Verify mathematical invariants, CBIC GST legality, IR ambiguity status, and zero-exec safety."""
     checks: list[dict] = []
 
     checks.append({
@@ -13,10 +14,30 @@ def verify_compiled_ast(ast: ContractRuleAST) -> dict:
         "passed": ast.gst_rate_pct in VALID_GST_SLABS,
         "detail": f"Compiled GST={ast.gst_rate_pct}% (SAC/HSN {ast.sac_hsn_code})",
     })
+
+    gst_spec = validate_contract_gst_spec(
+        sac_hsn_code=ast.sac_hsn_code,
+        contracted_gst_pct=ast.gst_rate_pct,
+        service_category=ast.service_category,
+        forward_charge_with_itc=ast.forward_charge_with_itc,
+        effective_from=ast.effective_from,
+    )
+    checks.append({
+        "name": "CBIC service classification & date compliance",
+        "passed": gst_spec["legal_valid"],
+        "detail": gst_spec["reason"],
+    })
+
     checks.append({
         "name": "Clause citation completeness",
         "passed": len(ast.clauses) >= 3 and all(bool(c.clause_id and c.quote) for c in ast.clauses),
         "detail": f"{len(ast.clauses)} clauses linked to page numbers and verbatim quotes",
+    })
+
+    checks.append({
+        "name": "Restricted whitelisted Rule DSL (zero eval/exec)",
+        "passed": ast.ast_version == "2.0-ir-whitelisted",
+        "detail": f"Engine executes declarative IR schema '{ast.ast_version}'; Python snippet is read-only audit artifact.",
     })
 
     if ast.contract_type == "freight_3pl":
@@ -53,10 +74,23 @@ def verify_compiled_ast(ast: ContractRuleAST) -> dict:
             "detail": f"{len(tiers)} volume slab(s)",
         })
 
+    pending_rules = [r.rule_id for r in ast.rule_ir if r.approval_status == "PENDING_APPROVAL"]
+    checks.append({
+        "name": "Rule IR ambiguity & human approval gate",
+        "passed": len(pending_rules) == 0,
+        "detail": (
+            f"{len(ast.rule_ir)} Rule IR nodes verified with 0 unresolved conflicts"
+            if not pending_rules
+            else f"{len(pending_rules)} ambiguous rule(s) paused in PENDING_APPROVAL ({', '.join(pending_rules)})"
+        ),
+    })
+
     passed_count = sum(1 for c in checks if c["passed"])
     return {
         "all_passed": passed_count == len(checks),
         "passed": passed_count,
         "total": len(checks),
+        "pending_rule_approvals": pending_rules,
+        "gst_validation": gst_spec,
         "checks": checks,
     }
