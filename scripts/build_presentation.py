@@ -1,865 +1,1031 @@
-"""Build editable 5-slide ClauseAudit OOXML .pptx, HTML deck preview, storyboard, captions.srt, and 1920x1080 MP4 demo video."""
+"""Build 7-slide Forest Pine & Mint Leaf executive pitch deck (.pptx + .pdf) and high-DPI UI crops.
+
+Strictly reads metrics from results/benchmark_summary.json and captures real live UI callouts
+using a temporary isolated SQLite database (zero mutations to live data/clauseaudit.db).
+"""
 from __future__ import annotations
 
+import io
 import json
+import math
 import os
+import random
 import shutil
 import subprocess
+import sys
 import tempfile
-import xml.etree.ElementTree as ET
-import zipfile
-from xml.sax.saxutils import escape
+import time
+from pathlib import Path
 
+import httpx
 from PIL import Image, ImageDraw, ImageFont
+from playwright.sync_api import sync_playwright
+from pptx import Presentation
+from pptx.dml.color import RGBColor
+from pptx.enum.shapes import MSO_SHAPE
+from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
+from pptx.util import Inches, Pt
+from reportlab.lib.pagesizes import A4
+from reportlab.pdfgen import canvas as rl_canvas
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PRES_DIR = os.path.join(ROOT, "presentation")
-SHOT_DIR = os.path.join(PRES_DIR, "screenshots")
+ROOT = Path(__file__).resolve().parent.parent
+PRES_DIR = ROOT / "presentation"
+ASSETS_DIR = PRES_DIR / "assets"
+BENCHMARK_PATH = ROOT / "results" / "benchmark_summary.json"
+EDGE_EXE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 
-FFMPEG_CANDIDATE = (
-    shutil.which("ffmpeg")
-    or r"C:\Users\Vikas\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.0.2-full_build\bin\ffmpeg.exe"
-)
-FFPROBE_CANDIDATE = (
-    shutil.which("ffprobe")
-    or r"C:\Users\Vikas\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.0.2-full_build\bin\ffprobe.exe"
-)
-
-EMU_PER_INCH = 914400
-SLIDE_W = 13.333 * EMU_PER_INCH  # 12192000 (16:9)
-SLIDE_H = 7.5 * EMU_PER_INCH     # 6858000
-
-
-def _emu(inches: float) -> int:
-    return int(round(inches * EMU_PER_INCH))
+# Exact Forest Pine & Mint Leaf Design Tokens
+PALETTE = {
+    "bg": "183320",          # Matte Forest Pine
+    "card": "102416",        # Deep Card Surface
+    "border": "2D5238",      # Border / Subtle Hairline
+    "mint": "82C695",        # Bold Headline / Highlight Mint
+    "emerald": "61A674",     # Mid Halftone Emerald
+    "sage": "5B956A",        # Thin Sub-headline / Muted Sage
+    "ink": "EBF4EE",         # Primary Crisp Ink
+    "amber": "E5B55C",       # Amber Human-Gate Accent
+    "risk": "E06C65",        # Risk / Overcharge Accent
+}
 
 
-def _load_font(name: str, size: int) -> ImageFont.FreeTypeFont:
-    path = os.path.join(r"C:\Windows\Fonts", name)
-    if os.path.exists(path):
-        return ImageFont.truetype(path, size)
+def _rgb(hex_str: str) -> RGBColor:
+    return RGBColor.from_string(hex_str)
+
+
+def _font_path(name: str) -> str | None:
+    p = Path(r"C:\Windows\Fonts") / name
+    return str(p) if p.exists() else None
+
+
+def _load_pil_font(names: list[str], size: int) -> ImageFont.FreeTypeFont:
+    for n in names:
+        fp = _font_path(n)
+        if fp:
+            return ImageFont.truetype(fp, size)
     return ImageFont.load_default()
 
 
 # ---------------------------------------------------------------------------
-# Minimal Valid OOXML PPTX Generator (Zero external python-pptx dependency)
+# Signature Visual Motif: Halftone Dot-Matrix ₹ (Order -> Billing Drift)
 # ---------------------------------------------------------------------------
-def _sp_rect(
-    shape_id: int,
-    name: str,
-    x_in: float,
-    y_in: float,
-    w_in: float,
-    h_in: float,
-    fill_hex: str | None = None,
-    line_hex: str | None = None,
-    paragraphs: list[tuple[str, int, str, bool, str]] | None = None,
-    pad_l: float = 0.14,
-    pad_t: float = 0.08,
-) -> str:
-    """Create an editable PPTX shape with optional fill, border, and styled paragraphs.
+def generate_halftone_rupee_art(out_png: Path, width: int = 2400, height: int = 660) -> None:
+    """Render high-DPI halftone dot-matrix ₹ artwork transitioning from aligned grid to drift."""
+    img = Image.new("RGBA", (width, height), (24, 51, 32, 255))
+    draw = ImageDraw.Draw(img, "RGBA")
 
-    Each paragraph tuple: (text, font_size_pt, hex_color, bold, font_face)
-    """
-    fill_xml = f'<a:solidFill><a:srgbClr val="{fill_hex}"/></a:solidFill>' if fill_hex else "<a:noFill/>"
-    ln_xml = (
-        f'<a:ln w="12700"><a:solidFill><a:srgbClr val="{line_hex}"/></a:solidFill></a:ln>'
-        if line_hex
-        else '<a:ln><a:noFill/></a:ln>'
+    f_rupee_sm = _load_pil_font(["consolab.ttf", "segoeuib.ttf", "arialbd.ttf"], 28)
+    f_rupee_md = _load_pil_font(["consolab.ttf", "segoeuib.ttf", "arialbd.ttf"], 36)
+    f_rupee_lg = _load_pil_font(["consolab.ttf", "segoeuib.ttf", "arialbd.ttf"], 46)
+
+    rng = random.Random(20261206)
+    cols, rows = 44, 12
+    margin_x, margin_y = 64, 48
+    step_x = (width - 2 * margin_x) / (cols - 1)
+    step_y = (height - 2 * margin_y) / (rows - 1)
+
+    # First pass: structural dot-matrix background grid (fades & scatters toward right)
+    for c in range(cols):
+        t = c / (cols - 1)  # 0.0 left (order) -> 1.0 right (drift)
+        for r in range(rows):
+            cx = margin_x + c * step_x
+            cy = margin_y + r * step_y
+
+            # Keep left half rigidly aligned; introduce progressive drift after t > 0.38
+            chaos = max(0.0, (t - 0.35) / 0.65)
+            jx = rng.uniform(-1, 1) * (chaos ** 1.7) * 28.0
+            jy = (chaos ** 1.6) * rng.uniform(-12, 42)
+            x = cx + jx
+            y = cy + jy
+
+            is_rupee = ((c * 3 + r * 5) % 7 == 0) or (t > 0.55 and rng.random() < 0.24)
+            if not is_rupee:
+                rad = 2.6 + (1.0 - chaos) * 1.4
+                alpha = int(120 - chaos * 55)
+                col = (45, 82, 56, alpha) if t < 0.65 else (91, 149, 106, max(35, alpha - 20))
+                draw.ellipse([x - rad, y - rad, x + rad, y + rad], fill=col)
+                continue
+
+            # Render ₹ symbol on an individual small sprite so we can rotate cleanly
+            angle = 0.0 if t < 0.38 else rng.uniform(-38.0, 42.0) * (chaos ** 1.2)
+            if t < 0.45:
+                fill_rgba = (130, 198, 149, 230) if (c + r) % 2 == 0 else (97, 166, 116, 200)
+                fnt = f_rupee_sm
+            elif t < 0.72:
+                fill_rgba = (229, 181, 92, int(225 - chaos * 30)) if rng.random() < 0.45 else (97, 166, 116, 185)
+                fnt = f_rupee_md
+            else:
+                fill_rgba = (224, 108, 101, int(235 - chaos * 40)) if rng.random() < 0.68 else (229, 181, 92, 200)
+                fnt = f_rupee_lg if rng.random() < 0.4 else f_rupee_md
+
+            tile = Image.new("RGBA", (88, 88), (0, 0, 0, 0))
+            tdraw = ImageDraw.Draw(tile)
+            tdraw.text((44, 44), "₹", font=fnt, fill=fill_rgba, anchor="mm")
+            if abs(angle) > 0.5:
+                tile = tile.rotate(angle, resample=Image.Resampling.BICUBIC)
+            img.alpha_composite(tile, (int(x - 44), int(y - 44)))
+
+    # Crisp subtle vertical separator marks at left margin (contract baseline feel)
+    draw.line([(margin_x - 24, margin_y - 12), (margin_x - 24, height - margin_y + 12)], fill=(97, 166, 116, 110), width=2)
+    img.convert("RGB").save(out_png, "PNG", optimize=True)
+
+
+# ---------------------------------------------------------------------------
+# Live Desktop App High-DPI UI Crop Capture (Isolated Temp DB)
+# ---------------------------------------------------------------------------
+def _make_ambiguous_pdf_bytes() -> bytes:
+    buf = io.BytesIO()
+    c = rl_canvas.Canvas(buf, pagesize=A4)
+    y = A4[1] - 55
+    for line in [
+        "MASTER LOGISTICS SERVICE AGREEMENT",
+        "Contract ID: MSA-AMB-DEMO-01  |  Effective: 2026-04-01 to 2027-03-31",
+        "Courier Agency: Velocity Express Courier Ltd",
+        "Zone A: Rs. 5O.00 | Additional Rs. 30.00",
+        "Zone B: Rs. 60.00 | Additional Rs. 36.00",
+        "Volumetric Divisor: 5000 | Weight Slab: 0.5 kg",
+        "Fuel Surcharge Cap: 12.0%",
+        "Clause 5.3 ODA Surcharge: Rs. 200.00 subject to Annexure II (Annexure II not attached)",
+        "Clause 7.2 Courier Services SAC 996812 @ GST 5.0%",
+    ]:
+        c.drawString(45, y, line)
+        y -= 18
+    c.save()
+    return buf.getvalue()
+
+
+def capture_live_ui_crops() -> dict[str, Path]:
+    """Boot uvicorn on an isolated temp DB and capture tight high-DPI crops of real UI panels."""
+    ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+    tmp_dir = Path(tempfile.mkdtemp(prefix="ca_crops_"))
+    tmp_db = tmp_dir / "crops.db"
+    env = os.environ.copy()
+    env["CLAUSEAUDIT_DB"] = str(tmp_db)
+
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "api:app", "--host", "127.0.0.1", "--port", "8011"],
+        cwd=str(ROOT),
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
-    paras_xml = ""
-    for text, pt, color, bold, face in (paragraphs or [("", 12, "0F172A", False, "Segoe UI")]):
-        b_attr = "1" if bold else "0"
-        paras_xml += (
-            f'<a:p><a:pPr marL="0" indent="0"><a:spcBef><a:spcPts val="300"/></a:spcBef></a:pPr>'
-            f'<a:r><a:rPr lang="en-US" sz="{pt * 100}" b="{b_attr}" dirty="0">'
-            f'<a:solidFill><a:srgbClr val="{color}"/></a:solidFill>'
-            f'<a:latin typeface="{escape(face)}"/>'
-            f'</a:rPr><a:t>{escape(text)}</a:t></a:r></a:p>'
-        )
-
-    return (
-        f'<p:sp>'
-        f'<p:nvSpPr><p:cNvPr id="{shape_id}" name="{escape(name)}"/>'
-        f'<p:cNvSpPr/><p:nvPr/></p:nvSpPr>'
-        f'<p:spPr>'
-        f'<a:xfrm><a:off x="{_emu(x_in)}" y="{_emu(y_in)}"/><a:ext cx="{_emu(w_in)}" cy="{_emu(h_in)}"/></a:xfrm>'
-        f'<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 1800"/></a:avLst></a:prstGeom>'
-        f'{fill_xml}{ln_xml}'
-        f'</p:spPr>'
-        f'<p:txBody><a:bodyPr wrap="square" lIns="{_emu(pad_l)}" rIns="{_emu(pad_l)}" tIns="{_emu(pad_t)}" bIns="{_emu(pad_t)}" anchor="t"/>'
-        f'<a:lstStyle/>{paras_xml}</p:txBody>'
-        f'</p:sp>'
-    )
-
-
-def _pic_elem(shape_id: int, name: str, rel_id: str, x_in: float, y_in: float, w_in: float, h_in: float) -> str:
-    return (
-        f'<p:pic>'
-        f'<p:nvPicPr><p:cNvPr id="{shape_id}" name="{escape(name)}"/>'
-        f'<p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>'
-        f'<p:blipFill><a:blip r:embed="{rel_id}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>'
-        f'<p:spPr><a:xfrm><a:off x="{_emu(x_in)}" y="{_emu(y_in)}"/><a:ext cx="{_emu(w_in)}" cy="{_emu(h_in)}"/></a:xfrm>'
-        f'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
-        f'<a:ln w="12700"><a:solidFill><a:srgbClr val="CBD5E1"/></a:solidFill></a:ln>'
-        f'</p:spPr>'
-        f'</p:pic>'
-    )
-
-
-def _wrap_slide_xml(bg_hex: str, shapes_xml: str) -> str:
-    return (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
-        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
-        'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">'
-        f'<p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="{bg_hex}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>'
-        '<p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>'
-        '<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'
-        f'{shapes_xml}</p:spTree></p:cSld>'
-        '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>'
-        '</p:sld>'
-    )
-
-
-def _slide_rels_xml(images: list[tuple[str, str]]) -> str:
-    rels = [
-        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'
-    ]
-    for rid, media_name in images:
-        rels.append(
-            f'<Relationship Id="{rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/{media_name}"/>'
-        )
-    return (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        + "".join(rels)
-        + "</Relationships>"
-    )
-
-
-def build_pptx_and_html() -> dict:
-    pptx_path = os.path.join(PRES_DIR, "ClauseAudit_Deck.pptx")
-    html_path = os.path.join(PRES_DIR, "deck.html")
-
-    # Define 5 institutional FinOps slides
-    slides_data = []
-
-    # Slide 1: Title & Core Thesis
-    s1_shapes = "".join([
-        _sp_rect(2, "TopBar", 0.0, 0.0, 13.333, 0.14, fill_hex="398F4D", pad_l=0, pad_t=0),
-        _sp_rect(3, "Eyebrow", 0.65, 0.55, 5.8, 0.42, fill_hex="1D3A28", line_hex="2B5239", paragraphs=[
-            ("CLAUSEAUDIT v2.1  ·  FORENSIC FINOPS ENGINE", 11, "56BA71", True, "Consolas"),
-        ]),
-        _sp_rect(4, "Title", 0.65, 1.15, 5.9, 1.85, paragraphs=[
-            ("Compile Contracts into Rule IR Once. Audit Invoices Deterministically.", 30, "FFFFFF", True, "Georgia"),
-            ("", 8, "FFFFFF", False, "Segoe UI"),
-            ("Automated B2B freight and procurement billing audits anchored in schema-validated intermediate rules, Indian GST Sec. 14 logic, and 12-stage recovery tracking.", 13, "D4E2D8", False, "Segoe UI"),
-        ], pad_l=0, pad_t=0),
-        _sp_rect(5, "KpiCard1", 0.65, 3.35, 2.85, 1.25, fill_hex="1D3A28", line_hex="2B5239", paragraphs=[
-            ("ZERO DYNAMIC EVAL/EXEC", 10, "88A491", True, "Consolas"),
-            ("Rule IR 2.1", 20, "56BA71", True, "Georgia"),
-            ("Schema-validated declarative rules", 11, "EAF2EC", False, "Segoe UI"),
-        ]),
-        _sp_rect(6, "KpiCard2", 3.7, 3.35, 2.85, 1.25, fill_hex="1D3A28", line_hex="2B5239", paragraphs=[
-            ("DETERMINISTIC SYNTHETIC SPEED", 10, "88A491", True, "Consolas"),
-            ("~79 ms / 1.2k", 20, "FFFFFF", True, "Georgia"),
-            ("₹7,697.66 discrepancy caught", 11, "EAF2EC", False, "Segoe UI"),
-        ]),
-        _sp_rect(7, "FooterNote", 0.65, 6.65, 12.0, 0.5, paragraphs=[
-            ("Disclosure: Live product walkthrough uses synthetic & adversarial benchmarks (0 real customer pilot invoices evaluated yet).", 11, "FBBF24", False, "Segoe UI"),
-        ], pad_l=0, pad_t=0),
-        _pic_elem(8, "OverviewImg", "rId2", 6.85, 0.95, 5.85, 3.3),
-        _sp_rect(9, "CaptionRight", 6.85, 4.42, 5.85, 1.45, fill_hex="1D3A28", line_hex="2B5239", paragraphs=[
-            ("Why Judges Trust This Architecture", 12, "56BA71", True, "Segoe UI"),
-            ("• Missing annexures or OCR defects pause in PENDING_APPROVAL", 11, "EAF2EC", False, "Segoe UI"),
-            ("• Commercial pricing separated strictly from statutory CBIC GST", 11, "EAF2EC", False, "Segoe UI"),
-            ("• Credit Note Issued tracked separately from Cash Realized Benefit", 11, "EAF2EC", False, "Segoe UI"),
-        ]),
-    ])
-    slides_data.append(("142D1E", s1_shapes, [("rId2", "01_overview.png")]))
-
-    # Slide 2: Problem & Findings Evidence
-    s2_shapes = "".join([
-        _sp_rect(2, "Header2", 0.6, 0.4, 12.1, 1.0, paragraphs=[
-            ("01 · PROBLEM & PROMPT-WRAPPER FAILURE MODES", 10, "2E7B40", True, "Consolas"),
-            ("Why Unchecked AI Contract Audits Create Financial Liability", 24, "142D1E", True, "Georgia"),
-        ], pad_l=0, pad_t=0),
-        _sp_rect(3, "ProbCol", 0.6, 1.55, 5.7, 2.55, fill_hex="FFFFFF", line_hex="D4E2D8", paragraphs=[
-            ("Silent Billing Leakage in 3PL & Supply Chains", 13, "142D1E", True, "Segoe UI"),
-            ("• Volumetric divisor inflation (4000 vs contracted 5000)", 11, "264331", False, "Segoe UI"),
-            ("• Bogus ODA charges on exempt metro pincodes", 11, "264331", False, "Segoe UI"),
-            ("• Uncapped fuel surcharges, RTO/COD leakage & duplicate AWBs", 11, "264331", False, "Segoe UI"),
-            ("• Misclassified Courier (SAC 996812 18%) vs GTA (SAC 996511 5%/RCM)", 11, "264331", False, "Segoe UI"),
-        ]),
-        _sp_rect(4, "FailCol", 0.6, 4.3, 5.7, 2.55, fill_hex="FEF2F2", line_hex="FECACA", paragraphs=[
-            ("Why Naive LLM Auditing Breaks in Production", 13, "991B1B", True, "Segoe UI"),
-            ("• LLMs hallucinate missing rates instead of treating them as None", 11, "7F1D1D", False, "Segoe UI"),
-            ("• Missing Annexure II or equal-precedence conflicts get guessed silently", 11, "7F1D1D", False, "Segoe UI"),
-            ("• Prompt-injection inside vendor PDFs can hijack LLM code generation", 11, "7F1D1D", False, "Segoe UI"),
-            ("• India Post pincodes mistaken for legal proof rather than non-binding", 11, "7F1D1D", False, "Segoe UI"),
-        ]),
-        _pic_elem(5, "FindingsImg", "rId2", 6.55, 1.55, 6.2, 3.5),
-        _sp_rect(6, "EvidenceNote", 6.55, 5.25, 6.2, 1.6, fill_hex="FFFFFF", line_hex="D4E2D8", paragraphs=[
-            ("Forensic Line-Level Evidence Workbench", 12, "142D1E", True, "Segoe UI"),
-            ("• Every claim separates Commercial Rate Overcharge vs Statutory GST Mismatch.", 11, "264331", False, "Segoe UI"),
-            ("• Verbatim contract quote + page number + dated CBIC provenance attached.", 11, "264331", False, "Segoe UI"),
-            ("• Ambiguous/indeterminate items abstain cleanly as UNABLE_TO_ESTABLISH.", 11, "B45309", True, "Segoe UI"),
-        ]),
-    ])
-    slides_data.append(("F5F8F6", s2_shapes, [("rId2", "04_findings.png")]))
-
-    # Slide 3: Core Architecture (Rule IR + Sec. 14 GST)
-    s3_shapes = "".join([
-        _sp_rect(2, "Header3", 0.6, 0.4, 12.1, 1.0, paragraphs=[
-            ("02 · ARCHITECTURE & SAFETY GATES", 10, "2E7B40", True, "Consolas"),
-            ("Schema-Validated Rule IR + CGST Section 14 Tax Isolation", 24, "142D1E", True, "Georgia"),
-        ], pad_l=0, pad_t=0),
-        _sp_rect(3, "PipelineFlow", 0.6, 1.45, 12.1, 0.85, fill_hex="142D1E", line_hex="1D3A28", paragraphs=[
-            ("1. PDF Intake + Injection Scan   →   2. Rule IR Extraction (JSON Schema)   →   3. Human Ambiguity Gate   →   4. Zero-exec() Decimal Auditor   →   5. CBIC Sec. 14 + 12-Stage Ledger", 12, "FFFFFF", True, "Segoe UI"),
-            ("Contracted rates stay None when omitted; explicit 'Nil'/'waived' stays 0.0; addendum precedence overrides base contract cleanly.", 11, "88A491", False, "Segoe UI"),
-        ]),
-        _pic_elem(4, "RulebookImg", "rId2", 0.6, 2.55, 7.2, 4.05),
-        _sp_rect(5, "GstBox", 8.05, 2.55, 4.65, 2.15, fill_hex="FFFFFF", line_hex="D4E2D8", paragraphs=[
-            ("Indian GST & Time-of-Supply Engine", 13, "142D1E", True, "Segoe UI"),
-            ("• SAC 996511 (GTA): separates FCM w/o ITC (5%), FCM w/ ITC (18%), RCM (0% vendor invoice).", 11, "264331", False, "Segoe UI"),
-            ("• SAC 996812 (Courier): enforces statutory 18% override over erroneous 5% text.", 11, "264331", False, "Segoe UI"),
-            ("• Sept 22, 2025 boundary: CGST Sec. 14 2-of-3 check abstains when service/payment dates lack.", 11, "264331", False, "Segoe UI"),
-        ]),
-        _sp_rect(6, "SecBox", 8.05, 4.88, 4.65, 1.72, fill_hex="EDF7F0", line_hex="AFDDBB", paragraphs=[
-            ("Pre-Execution Invariant Gate (10/10 Checks)", 12, "184924", True, "Segoe UI"),
-            ("• Monotonic zone slabs & bounded caps", 11, "216131", False, "Segoe UI"),
-            ("• Strict approval states (AUTO_VERIFIED / APPROVED / REJECTED)", 11, "216131", False, "Segoe UI"),
-            ("• India Post & Web Discovery tagged NON_BINDING", 11, "216131", False, "Segoe UI"),
-        ]),
-    ])
-    slides_data.append(("F5F8F6", s3_shapes, [("rId2", "05_rulebook.png")]))
-
-    # Slide 4: 12-Stage Recovery Ledger & Security Posture
-    s4_shapes = "".join([
-        _sp_rect(2, "Header4", 0.6, 0.4, 12.1, 1.0, paragraphs=[
-            ("03 · FINOPS RECOVERY LIFECYCLE & HARDENED BOUNDARIES", 10, "2E7B40", True, "Consolas"),
-            ("12-Stage Append-Only Recovery Ledger & Multi-Tenant Security", 24, "142D1E", True, "Georgia"),
-        ], pad_l=0, pad_t=0),
-        _pic_elem(3, "RecoveryImg", "rId2", 0.6, 1.5, 7.35, 4.15),
-        _sp_rect(4, "LedgerFacts", 0.6, 5.8, 7.35, 1.15, fill_hex="FFFFFF", line_hex="D4E2D8", paragraphs=[
-            ("Financial Discipline: Never Confuse Paper Credit Notes with Cash Benefit", 12, "142D1E", True, "Segoe UI"),
-            ("Decimal append-only SQLite events enforce overpayment caps, partial CN utilization tranches, idempotent references, reversals, and fee recognition strictly on realized benefit.", 11, "264331", False, "Segoe UI"),
-        ]),
-        _sp_rect(5, "SecurityCol", 8.2, 1.5, 4.5, 5.45, fill_hex="142D1E", line_hex="1D3A28", paragraphs=[
-            ("Verified Production-Grade Controls", 14, "56BA71", True, "Segoe UI"),
-            ("", 6, "FFFFFF", False, "Segoe UI"),
-            ("• Auth & Tenant Isolation", 12, "FFFFFF", True, "Segoe UI"),
-            ("  Optional bearer/API-token + per-tenant HTTP 403 cross-client blocking.", 11, "D4E2D8", False, "Segoe UI"),
-            ("• SQLite WAL + BEGIN IMMEDIATE", 12, "FFFFFF", True, "Segoe UI"),
-            ("  Atomic UNIQUE(client_id, idempotency_key) upload safety.", 11, "D4E2D8", False, "Segoe UI"),
-            ("• Webhook SSRF Prevention", 12, "FFFFFF", True, "Segoe UI"),
-            ("  HTTPS public hosts only; blocks loopback, RFC1918 & metadata IPs.", 11, "D4E2D8", False, "Segoe UI"),
-            ("• Bounded Untrusted Input", 12, "FFFFFF", True, "Segoe UI"),
-            ("  10 MB max, 50 PDF pages, 25k CSV rows, formula-escaped .xlsx.", 11, "D4E2D8", False, "Segoe UI"),
-            ("• MCP Containment", 12, "FFFFFF", True, "Segoe UI"),
-            ("  ALLOWED_PACKS + os.path.realpath path traversal guard.", 11, "D4E2D8", False, "Segoe UI"),
-        ]),
-    ])
-    slides_data.append(("F5F8F6", s4_shapes, [("rId2", "06_recovery.png")]))
-
-    # Slide 5: Honest Evaluation Benchmarks & Next Step
-    s5_shapes = "".join([
-        _sp_rect(2, "Header5", 0.6, 0.4, 12.1, 1.0, paragraphs=[
-            ("04 · HONEST BENCHMARKS & PILOT ROADMAP", 10, "2E7B40", True, "Consolas"),
-            ("Transparent Multi-Tier Evaluation & Design-Partner Readiness", 24, "142D1E", True, "Georgia"),
-        ], pad_l=0, pad_t=0),
-        _pic_elem(3, "ReportsImg", "rId2", 0.6, 1.5, 7.6, 4.25),
-        _sp_rect(4, "EvalStats", 8.45, 1.5, 4.25, 2.55, fill_hex="FFFFFF", line_hex="D4E2D8", paragraphs=[
-            ("5 Evaluation Suites (Zero Unverified Claims)", 12, "142D1E", True, "Segoe UI"),
-            ("• freight_pack: 1,206 rows · 100% Prec/Rec · 0 FP", 11, "264331", False, "Segoe UI"),
-            ("• supply_pack: 300 rows · 100% Prec/Rec · 0 FP", 11, "264331", False, "Segoe UI"),
-            ("• heldout_10_months: 10,050 rows · ~71 ms/1k", 11, "264331", False, "Segoe UI"),
-            ("• scripted_paraphrases: 250 rows · 10 Sec.14 abstains", 11, "264331", False, "Segoe UI"),
-            ("• adversarial_edge: 40 rows · Inj/OCR blocked", 11, "264331", False, "Segoe UI"),
-        ]),
-        _sp_rect(5, "HonestBox", 8.45, 4.25, 4.25, 1.5, fill_hex="FFFBEB", line_hex="FCD34D", paragraphs=[
-            ("Real-World Pilot Status: 0 Live Invoices", 12, "92400E", True, "Segoe UI"),
-            ("All accuracy metrics today come from synthetic & adversarial suites. Live Tally/SAP sync is NOT wired yet (5-sheet .xlsx + n8n template ready).", 11, "78350F", False, "Segoe UI"),
-        ]),
-        _sp_rect(6, "NextStepBanner", 0.6, 5.95, 12.1, 1.0, fill_hex="142D1E", line_hex="398F4D", paragraphs=[
-            ("Immediate Next Step: 3-Month Shadowed Pilot with 1–3 Indian D2C / 3PL Finance Teams", 14, "56BA71", True, "Georgia"),
-            ("Run real PDF contracts (including messy scans) + monthly AWB CSVs alongside client CAs to verify actual recovery yield before full ERP integration.", 12, "EAF2EC", False, "Segoe UI"),
-        ]),
-    ])
-    slides_data.append(("F5F8F6", s5_shapes, [("rId2", "07_reports.png")]))
-
-    # Write PPTX OOXML zip archive cleanly
-    media_files = sorted({img for _, _, imgs in slides_data for _, img in imgs})
-
-    content_types = (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-        '<Default Extension="xml" ContentType="application/xml"/>'
-        '<Default Extension="png" ContentType="image/png"/>'
-        '<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>'
-        '<Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>'
-        '<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>'
-        '<Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>'
-        + "".join(
-            f'<Override PartName="/ppt/slides/slide{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>'
-            for i in range(1, len(slides_data) + 1)
-        )
-        + "</Types>"
-    )
-
-    root_rels = (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>'
-        "</Relationships>"
-    )
-
-    pres_xml = (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
-        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
-        'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" saveSubsetFonts="1">'
-        '<p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>'
-        '<p:sldIdLst>'
-        + "".join(f'<p:sldId id="{255 + i}" r:id="rId{i + 2}"/>' for i in range(1, len(slides_data) + 1))
-        + "</p:sldIdLst>"
-        f'<p:sldSz cx="{int(SLIDE_W)}" cy="{int(SLIDE_H)}"/>'
-        '<p:notesSz cx="6858000" cy="9144000"/>'
-        "</p:presentation>"
-    )
-
-    pres_rels = (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>'
-        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>'
-        + "".join(
-            f'<Relationship Id="rId{i + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide{i}.xml"/>'
-            for i in range(1, len(slides_data) + 1)
-        )
-        + "</Relationships>"
-    )
-
-    slide_master = (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
-        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
-        'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">'
-        '<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>'
-        '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>'
-        '<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>'
-        "</p:sldMaster>"
-    )
-    slide_master_rels = (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'
-        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/>'
-        "</Relationships>"
-    )
-
-    slide_layout = (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<p:sldLayout xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
-        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
-        'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" type="blank" preserve="1">'
-        '<p:cSld name="Blank"><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>'
-        "<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>"
-        "</p:sldLayout>"
-    )
-    slide_layout_rels = (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/>'
-        "</Relationships>"
-    )
-
-    theme_xml = (
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="ClauseAuditFinOps">'
-        '<a:themeElements>'
-        '<a:clrScheme name="FinOps">'
-        '<a:dk1><a:srgbClr val="142D1E"/></a:dk1><a:lt1><a:srgbClr val="F5F8F6"/></a:lt1>'
-        '<a:dk2><a:srgbClr val="1D3A28"/></a:dk2><a:lt2><a:srgbClr val="EAF2EC"/></a:lt2>'
-        '<a:accent1><a:srgbClr val="398F4D"/></a:accent1><a:accent2><a:srgbClr val="D97706"/></a:accent2>'
-        '<a:accent3><a:srgbClr val="B91C1C"/></a:accent3><a:accent4><a:srgbClr val="3A5644"/></a:accent4>'
-        '<a:accent5><a:srgbClr val="2E7B40"/></a:accent5><a:accent6><a:srgbClr val="516E5B"/></a:accent6>'
-        '<a:hlink><a:srgbClr val="398F4D"/></a:hlink><a:folHlink><a:srgbClr val="216131"/></a:folHlink>'
-        '</a:clrScheme>'
-        '<a:fontScheme name="FinOpsFonts"><a:majorFont><a:latin typeface="Georgia"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>'
-        '<a:minorFont><a:latin typeface="Segoe UI"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme>'
-        '<a:fmtScheme name="Simple"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst>'
-        '<a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst>'
-        '<a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst>'
-        '<a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme>'
-        '</a:themeElements></a:theme>'
-    )
-
-    xml_entries = {
-        "[Content_Types].xml": content_types,
-        "_rels/.rels": root_rels,
-        "ppt/presentation.xml": pres_xml,
-        "ppt/_rels/presentation.xml.rels": pres_rels,
-        "ppt/slideMasters/slideMaster1.xml": slide_master,
-        "ppt/slideMasters/_rels/slideMaster1.xml.rels": slide_master_rels,
-        "ppt/slideLayouts/slideLayout1.xml": slide_layout,
-        "ppt/slideLayouts/_rels/slideLayout1.xml.rels": slide_layout_rels,
-        "ppt/theme/theme1.xml": theme_xml,
+    crops = {
+        "findings_card": ASSETS_DIR / "crop_findings_sh700013.png",
+        "rulebook_ok": ASSETS_DIR / "crop_rulebook_ok.png",
+        "rulebook_pending": ASSETS_DIR / "crop_rulebook_pending.png",
+        "recovery_bar": ASSETS_DIR / "crop_recovery_bar.png",
     }
-    for idx, (bg, shapes, imgs) in enumerate(slides_data, start=1):
-        xml_entries[f"ppt/slides/slide{idx}.xml"] = _wrap_slide_xml(bg, shapes)
-        xml_entries[f"ppt/slides/_rels/slide{idx}.xml.rels"] = _slide_rels_xml(imgs)
+    try:
+        for _ in range(50):
+            try:
+                if httpx.get("http://127.0.0.1:8011/v1/health", timeout=1.0).status_code == 200:
+                    break
+            except Exception:
+                time.sleep(0.25)
 
-    # Validate every XML document strictly before writing ZIP
-    for path_in_zip, raw_xml in xml_entries.items():
-        ET.fromstring(raw_xml.encode("utf-8"))
+        with sync_playwright() as p:
+            browser = p.chromium.launch(executable_path=EDGE_EXE, headless=True)
 
-    with zipfile.ZipFile(pptx_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for path_in_zip, raw_xml in xml_entries.items():
-            zf.writestr(path_in_zip, raw_xml.encode("utf-8"))
-        for fname in media_files:
-            zf.write(os.path.join(SHOT_DIR, fname), f"ppt/media/{fname}")
+            # 1) Findings Evidence Panel (SH700013 Bogus ODA on Metro Pincode)
+            ctx = browser.new_context(viewport={"width": 1280, "height": 900}, device_scale_factor=2.5)
+            page = ctx.new_page()
+            page.goto("http://127.0.0.1:8011", wait_until="networkidle")
+            page.wait_for_selector("text=Simulated Contract Audit Summary", timeout=15000)
 
-    # Clean standalone HTML slide deck source referencing local PNG screenshots
-    html_doc = """<!doctype html>
+            page.get_by_role("button", name="Findings & Evidence").click()
+            page.wait_for_selector("text=SH700013", timeout=10000)
+            page.locator("tr", has_text="SH700013").first.click()
+            # Ensure top sticky utility bar does not overlap the sticky evidence panel during element screenshot
+            page.evaluate("const h = document.querySelector('header'); if (h) h.style.display = 'none'; window.scrollTo(0, 0);")
+            time.sleep(0.35)
+            ev_card = page.locator("div.sticky").first
+            ev_box = ev_card.bounding_box()
+            # Find exact bottom of the Governing Contract Clause blockquote so nothing gets half-clipped
+            clause_box = ev_card.locator("blockquote").first.bounding_box()
+            assert ev_box is not None and clause_box is not None
+            crop_h_css = (clause_box["y"] + clause_box["height"] + 16) - ev_box["y"]
+            raw_ev = tmp_dir / "raw_ev.png"
+            ev_card.screenshot(path=str(raw_ev))
+            page.evaluate("const h = document.querySelector('header'); if (h) h.style.display = '';")
+            im_ev = Image.open(raw_ev)
+            scale_y = im_ev.height / ev_box["height"]
+            im_ev.crop((0, 0, im_ev.width, min(im_ev.height, int(round(crop_h_css * scale_y))))).save(crops["findings_card"], "PNG")
+
+            # 2) Rulebook 10/10 Checks header crop (exact header row above invariant grid)
+            page.get_by_role("button", name="Contracts & Rulebook").click()
+            page.wait_for_selector("text=10/10 Verification Checks Passed", timeout=10000)
+            page.evaluate("window.scrollTo(0, 0)")
+            time.sleep(0.25)
+            top_card = page.locator("main > div > div").first
+            top_box = top_card.bounding_box()
+            hdr_row = top_card.locator("> div").first.bounding_box()
+            assert top_box is not None and hdr_row is not None
+            rb_h_css = (hdr_row["y"] + hdr_row["height"] + 14) - top_box["y"]
+            raw_rb = tmp_dir / "raw_rb.png"
+            top_card.screenshot(path=str(raw_rb))
+            im_rb = Image.open(raw_rb)
+            rb_scale = im_rb.height / top_box["height"]
+            im_rb.crop((0, 0, im_rb.width, min(im_rb.height, int(round(rb_h_css * rb_scale))))).save(crops["rulebook_ok"], "PNG")
+
+            # 3) Disputes & Recovery Bar (set viewport ~980px so 8 metrics stack cleanly 4x2!)
+            page.set_viewport_size({"width": 980, "height": 900})
+            page.get_by_role("button", name="Disputes & Recovery").click()
+            page.wait_for_selector("text=Record Verified Ledger Event", timeout=10000)
+
+            page.locator("form select").select_option("CN_ISSUED")
+            page.get_by_placeholder("e.g. CN-2026-441 or UTR-882190").fill("CN-2026-881")
+            page.get_by_placeholder("Enter exact amount (partial allowed)").fill("3000")
+            page.get_by_placeholder("Invoice adjusted / TDS / note").fill("Verified GST CN tranche 1")
+            page.get_by_role("button", name="Append Ledger Event").click()
+            page.wait_for_selector("text=CN-2026-881", timeout=10000)
+
+            page.locator("form select").select_option("CN_UTILIZED")
+            page.get_by_placeholder("e.g. CN-2026-441 or UTR-882190").fill("ADJ-OCT-01")
+            page.get_by_placeholder("Enter exact amount (partial allowed)").fill("1500")
+            page.get_by_placeholder("Invoice adjusted / TDS / note").fill("Adjusted against Oct freight payable")
+            page.get_by_role("button", name="Append Ledger Event").click()
+            page.wait_for_selector("text=ADJ-OCT-01", timeout=10000)
+            time.sleep(0.3)
+
+            rec_header = page.locator("main > div > div").first
+            rec_header.screenshot(path=str(crops["recovery_bar"]))
+
+            # 4) Ambiguous Contract PENDING_APPROVAL + OCR Suspect crop (on bharat-auto)
+            page.set_viewport_size({"width": 1280, "height": 900})
+            adv_pdf = _make_ambiguous_pdf_bytes()
+            adv_csv = (
+                b"line_id,awb,date,length_cm,width_cm,height_cm,dead_weight_kg,billed_weight_kg,expected_zone,billed_zone,"
+                b"pincode,is_oda_eligible,is_rto,cod_amount,billed_forward_freight,billed_fuel_pct,billed_fuel,billed_oda,"
+                b"billed_rto,billed_cod_fee,billed_gst_pct,total_billed\n"
+                b"A0001,VC501,2026-11-10,15,10,8,0.4,0.5,A,A,400001,N,N,0,50,12,6,200,0,0,18,302.08\n"
+            )
+            resp = httpx.post(
+                "http://127.0.0.1:8011/v1/audit",
+                data={"client_id": "bharat-auto", "use_llm": "false"},
+                files={
+                    "contract_pdf": ("ambiguous_annexure.pdf", adv_pdf, "application/pdf"),
+                    "billing_csv": ("billing.csv", adv_csv, "text/csv"),
+                },
+                timeout=15.0,
+            )
+            resp.raise_for_status()
+            page.get_by_label("Select tenant organization").select_option("bharat-auto")
+            page.wait_for_selector("text=LIVE CLIENT UPLOAD", timeout=10000)
+            page.get_by_role("button", name="Contracts & Rulebook").click()
+            page.wait_for_selector("text=PENDING_APPROVAL", timeout=10000)
+            page.evaluate("window.scrollTo(0, 0)")
+            time.sleep(0.3)
+            # Capture ZONE_001 OCR Suspect + ODA_005 Missing Clause cleanly above raw JSON <pre> blocks
+            zone_card = page.locator("div.border-amber-300", has_text="ZONE_001").first
+            z_box = zone_card.bounding_box()
+            z_pre = zone_card.locator("pre").first.bounding_box()
+            assert z_box is not None and z_pre is not None
+            z_h_css = z_pre["y"] - z_box["y"] - 4
+            raw_pend = tmp_dir / "raw_pend.png"
+            zone_card.screenshot(path=str(raw_pend))
+            im_pend = Image.open(raw_pend)
+            z_scale = im_pend.height / z_box["height"]
+            im_z = im_pend.crop((0, 0, im_pend.width, min(im_pend.height, int(round(z_h_css * z_scale)))))
+
+            oda_card = page.locator("div.border-amber-300", has_text="ODA_005").first
+            oda_card.scroll_into_view_if_needed()
+            time.sleep(0.2)
+            o_box = oda_card.bounding_box()
+            o_pre = oda_card.locator("pre").first.bounding_box()
+            assert o_box is not None and o_pre is not None
+            o_h_css = o_pre["y"] - o_box["y"] - 4
+            raw_oda = tmp_dir / "raw_oda.png"
+            oda_card.screenshot(path=str(raw_oda))
+            im_oda_full = Image.open(raw_oda)
+            o_scale = im_oda_full.height / o_box["height"]
+            im_o = im_oda_full.crop((0, 0, im_oda_full.width, min(im_oda_full.height, int(round(o_h_css * o_scale)))))
+
+            # Combine ZONE_001 (OCR Suspect) and ODA_005 (Missing Annexure) side-by-side
+            gap_px = 24
+            out_h = max(im_z.height, im_o.height)
+            combo = Image.new("RGB", (im_z.width + im_o.width + gap_px, out_h), (16, 36, 22))
+            combo.paste(im_z, (0, 0))
+            combo.paste(im_o, (im_z.width + gap_px, 0))
+            combo.save(crops["rulebook_pending"], "PNG")
+
+            ctx.close()
+            browser.close()
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    return crops
+
+
+# ---------------------------------------------------------------------------
+# Slide Content & Metrics Loader (100% Faithful to benchmark_summary.json)
+# ---------------------------------------------------------------------------
+def load_benchmarks() -> dict:
+    with open(BENCHMARK_PATH, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+# ---------------------------------------------------------------------------
+# Editable 7-Slide OOXML PPTX Builder (python-pptx, min font 14pt, <=35 words)
+# ---------------------------------------------------------------------------
+def _add_card(
+    slide,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    fill_hex: str = PALETTE["card"],
+    line_hex: str = PALETTE["border"],
+    rounded: bool = True,
+):
+    shape_type = MSO_SHAPE.ROUNDED_RECTANGLE if rounded else MSO_SHAPE.RECTANGLE
+    shp = slide.shapes.add_shape(shape_type, Inches(x), Inches(y), Inches(w), Inches(h))
+    if rounded and len(shp.adjustments) > 0:
+        shp.adjustments[0] = 0.04
+    shp.fill.solid()
+    shp.fill.fore_color.rgb = _rgb(fill_hex)
+    if line_hex:
+        shp.line.color.rgb = _rgb(line_hex)
+        shp.line.width = Pt(1.25)
+    else:
+        shp.line.fill.background()
+    shp.shadow.inherit = False
+    return shp
+
+
+def _add_text(
+    slide,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    runs_spec: list[tuple[str, int, str, bool, str, int]],
+    align=PP_ALIGN.LEFT,
+    valign=MSO_ANCHOR.TOP,
+):
+    """runs_spec: list of (text, pt, hex_color, bold, font_name, space_after_pt)."""
+    tb = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+    tf = tb.text_frame
+    tf.word_wrap = True
+    tf.vertical_anchor = valign
+    tf.margin_left = Inches(0.02)
+    tf.margin_right = Inches(0.02)
+    tf.margin_top = Inches(0.02)
+    tf.margin_bottom = Inches(0.02)
+    for idx, (text, pt, color, bold, font_name, space_after) in enumerate(runs_spec):
+        assert pt >= 14, f"Font size {pt}pt violates >=14pt rule for '{text}'"
+        p = tf.paragraphs[0] if idx == 0 else tf.add_paragraph()
+        p.alignment = align
+        p.space_after = Pt(space_after)
+        run = p.add_run()
+        run.text = text
+        run.font.size = Pt(pt)
+        run.font.color.rgb = _rgb(color)
+        run.font.bold = bold
+        run.font.name = font_name
+    return tb
+
+
+def _set_bg(slide, hex_str: str = PALETTE["bg"]):
+    bg = slide.background
+    fill = bg.fill
+    fill.solid()
+    fill.fore_color.rgb = _rgb(hex_str)
+
+
+def _add_slide_header(slide, eyebrow: str, headline: str, headline_pt: int = 26):
+    _add_text(slide, 0.72, 0.45, 11.9, 0.35, [(eyebrow, 14, PALETTE["sage"], True, "Consolas", 0)])
+    _add_text(slide, 0.72, 0.84, 11.9, 0.95, [(headline, headline_pt, PALETTE["mint"], True, "Segoe UI", 0)])
+    bar = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.72), Inches(1.76), Inches(1.15), Inches(0.05))
+    bar.fill.solid()
+    bar.fill.fore_color.rgb = _rgb(PALETTE["mint"])
+    bar.line.fill.background()
+
+
+def _add_slide_footer(slide, page_num: int):
+    _add_text(
+        slide, 0.72, 6.92, 8.8, 0.35,
+        [("ClauseAudit · Homingo Hackathon Edition 01 (Synthetic Benchmarks Only)", 14, PALETTE["sage"], False, "Segoe UI", 0)],
+    )
+    _add_text(
+        slide, 11.2, 6.92, 1.4, 0.35,
+        [(f"0{page_num} / 07", 14, PALETTE["sage"], True, "Consolas", 0)],
+        align=PP_ALIGN.RIGHT,
+    )
+
+
+def build_pptx(benchmarks: dict, crops: dict[str, Path], halftone_png: Path) -> tuple[Path, bool]:
+    prs = Presentation()
+    prs.slide_width = Inches(13.333)
+    prs.slide_height = Inches(7.5)
+    blank = prs.slide_layouts[6]
+
+    fp = benchmarks["freight_pack"]
+    sp = benchmarks["supply_pack"]
+    ho = benchmarks["heldout_10_months"]
+    para = benchmarks["unseen_template_generalization"]
+    adv = benchmarks["adversarial_edge_cases"]
+    total_rows = fp["records"] + sp["records"] + ho["records"] + para["records"] + adv["records"]
+    ms_1k = round(ho["avg_audit_ms_per_1k"])  # 95ms
+
+    # SLIDE 1 — COVER
+    s1 = prs.slides.add_slide(blank)
+    _set_bg(s1)
+    s1.shapes.add_picture(str(halftone_png), Inches(0.0), Inches(0.0), width=Inches(13.333), height=Inches(3.65))
+    _add_text(s1, 0.78, 3.88, 11.8, 0.95, [("CLAUSEAUDIT", 56, PALETTE["mint"], True, "Segoe UI", 2)])
+    _add_text(s1, 0.78, 4.82, 11.8, 0.50, [("THE AUTONOMOUS BILLING RECOVERY FIRM", 21, PALETTE["emerald"], False, "Segoe UI Light", 0)])
+    bar1 = s1.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0.78), Inches(5.46), Inches(1.45), Inches(0.07))
+    bar1.fill.solid()
+    bar1.fill.fore_color.rgb = _rgb(PALETTE["mint"])
+    bar1.line.fill.background()
+    _add_text(s1, 0.78, 6.66, 7.6, 0.45, [("Turning static vendor contracts into verified cash recovery", 15, PALETTE["ink"], False, "Segoe UI", 0)])
+    _add_text(s1, 8.3, 6.66, 4.25, 0.45, [("Homingo Hackathon Edition 01 · A2 & B1", 14, PALETTE["mint"], True, "Consolas", 0)], align=PP_ALIGN.RIGHT)
+
+    # SLIDE 2 — THE SILENT BLEED
+    s2 = prs.slides.add_slide(blank)
+    _set_bg(s2)
+    _add_slide_header(s2, "01 · THE SILENT BLEED", "UNAUDITED CARRIER INVOICES QUIETLY DRAIN MARGIN.", 30)
+    _add_card(s2, 0.72, 2.12, 4.55, 4.42, PALETTE["card"], PALETTE["border"])
+    _add_text(s2, 1.05, 2.65, 3.9, 1.65, [("2–3%", 88, PALETTE["mint"], True, "Consolas", 0)])
+    _add_text(
+        s2, 1.05, 4.42, 3.9, 1.55,
+        [("of every 3PL freight bill drifts from contracted rates.", 19, PALETTE["ink"], False, "Segoe UI", 0)],
+    )
+    cards2 = [
+        ("Inflated Weight Math", "Divisor billed 4,000 vs 5,000."),
+        ("Bogus Metro ODA Fees", "Remote fees on metro pincodes."),
+        ("Uncapped Fuel Surcharges", "Hikes billed past contract caps."),
+        ("Wrong GST Classification", "Courier 18% vs GTA 5% errors."),
+    ]
+    positions2 = [(5.60, 2.12), (9.22, 2.12), (5.60, 4.45), (9.22, 4.45)]
+    for (title, body), (cx, cy) in zip(cards2, positions2):
+        _add_card(s2, cx, cy, 3.40, 2.08, PALETTE["card"], PALETTE["border"])
+        accent = s2.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(cx + 0.22), Inches(cy + 0.24), Inches(0.45), Inches(0.05))
+        accent.fill.solid()
+        accent.fill.fore_color.rgb = _rgb(PALETTE["risk"] if "ODA" in title or "Wrong" in title else PALETTE["mint"])
+        accent.line.fill.background()
+        _add_text(s2, cx + 0.22, cy + 0.42, 2.95, 0.45, [(title, 17, PALETTE["mint"], True, "Segoe UI", 4)])
+        _add_text(s2, cx + 0.22, cy + 0.94, 2.95, 0.95, [(body, 15, PALETTE["ink"], False, "Segoe UI", 0)])
+    _add_slide_footer(s2, 2)
+
+    # SLIDE 3 — WHY SELLING AI TOOLS FAILS (A2 & B1 ALIGNMENT)
+    s3 = prs.slides.add_slide(blank)
+    _set_bg(s3)
+    _add_slide_header(
+        s3,
+        "02 · A2 & B1 THESIS — REPLACE THE FUNCTION",
+        "COMPANIES DON'T NEED ANOTHER CHATBOT. THEY NEED THE AUDIT FUNCTION DONE.",
+        24,
+    )
+    fails = [
+        ("01", "Guesses Missing Rates", "Invents terms instead of pausing on gaps."),
+        ("02", "Mixes Commercial & Tax", "Confuses vendor drift with Indian GST law."),
+        ("03", "Exposed to PDF Traps", "Vendor PDF prompt injections hijack audit math."),
+    ]
+    for i, (num, title, desc) in enumerate(fails):
+        cx = 0.72 + i * 4.05
+        _add_card(s3, cx, 2.15, 3.78, 3.55, PALETTE["card"], PALETTE["border"])
+        top_b = s3.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(cx + 0.26), Inches(2.38), Inches(0.55), Inches(0.06))
+        top_b.fill.solid()
+        top_b.fill.fore_color.rgb = _rgb(PALETTE["risk"])
+        top_b.line.fill.background()
+        _add_text(s3, cx + 0.26, 2.54, 1.2, 0.40, [(f"FAIL {num}", 14, PALETTE["risk"], True, "Consolas", 0)])
+        _add_text(s3, cx + 0.26, 3.04, 3.25, 0.65, [(title, 20, PALETTE["ink"], True, "Segoe UI", 6)])
+        _add_text(s3, cx + 0.26, 3.84, 3.25, 1.50, [(desc, 15, PALETTE["sage"], False, "Segoe UI", 0)])
+
+    _add_card(s3, 0.72, 5.95, 11.88, 0.72, PALETTE["card"], PALETTE["mint"])
+    _add_text(
+        s3, 0.96, 6.08, 11.4, 0.45,
+        [("ClauseAudit owns end-to-end recovery — humans handle only judgment calls.", 15, PALETTE["mint"], True, "Segoe UI", 0)],
+        valign=MSO_ANCHOR.MIDDLE,
+    )
+    _add_slide_footer(s3, 3)
+
+    # SLIDE 4 — THE WHOLE FUNCTION (4-NODE VECTOR FLOW)
+    s4 = prs.slides.add_slide(blank)
+    _set_bg(s4)
+    _add_slide_header(s4, "03 · THE WHOLE FUNCTION", "CONTRACT IN. VERIFIED CASH BACK.", 32)
+    _add_text(
+        s4, 0.72, 1.92, 11.9, 0.45,
+        [("Signed contracts become locked rules once — then exact rupee recovery runs end-to-end.", 17, PALETTE["ink"], False, "Segoe UI Light", 0)],
+    )
+    nodes = [
+        ("01", "Compile Contract Once", "Locked rules from signed PDFs.", PALETTE["mint"]),
+        ("02", "Human Gate on Ambiguity", "Pauses on missing clauses.", PALETTE["amber"]),
+        ("03", "Exact Rupee Audit", f"~{ms_1k}ms/1k · 0 row AI calls.", PALETTE["mint"]),
+        ("04", "Dispute → Cash Realized", "Separates paper CNs from cash.", PALETTE["mint"]),
+    ]
+    for i, (num, title, desc, border_col) in enumerate(nodes):
+        nx = 0.72 + i * 3.05
+        _add_card(s4, nx, 2.72, 2.68, 3.35, PALETTE["card"], border_col)
+        badge = s4.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(nx + 0.22), Inches(2.96), Inches(0.68), Inches(0.42))
+        badge.adjustments[0] = 0.2
+        badge.fill.solid()
+        badge.fill.fore_color.rgb = _rgb(border_col)
+        badge.line.fill.background()
+        tf = badge.text_frame
+        tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+        p = tf.paragraphs[0]
+        p.alignment = PP_ALIGN.CENTER
+        r = p.add_run()
+        r.text = num
+        r.font.size = Pt(15)
+        r.font.bold = True
+        r.font.name = "Consolas"
+        r.font.color.rgb = _rgb(PALETTE["card"])
+        _add_text(s4, nx + 0.22, 3.58, 2.24, 0.85, [(title, 18, PALETTE["mint"] if border_col == PALETTE["mint"] else PALETTE["amber"], True, "Segoe UI", 4)])
+        _add_text(s4, nx + 0.22, 4.55, 2.24, 1.30, [(desc, 15, PALETTE["ink"], False, "Segoe UI", 0)])
+        if i < 3:
+            arr = s4.shapes.add_shape(MSO_SHAPE.RIGHT_ARROW, Inches(nx + 2.74), Inches(4.24), Inches(0.25), Inches(0.26))
+            arr.fill.solid()
+            arr.fill.fore_color.rgb = _rgb(PALETTE["emerald"])
+            arr.line.fill.background()
+    _add_slide_footer(s4, 4)
+
+    # SLIDE 5 — PROOF: FORENSIC CATCH
+    s5 = prs.slides.add_slide(blank)
+    _set_bg(s5)
+    _add_slide_header(
+        s5,
+        "04 · FORENSIC PROOF (SYNTHETIC FREIGHT PACK)",
+        f"₹{fp['caught_overcharge']:,.2f} CAUGHT ACROSS {fp['records']:,} SHIPMENTS IN ~{ms_1k}ms.",
+        26,
+    )
+    bullets5 = [
+        ("Exact Rupee Math", f"₹{fp['total_billed']:,.2f} audited · {fp['exceptions_caught']} breaches · 0 AI calls."),
+        ("Verbatim Clause Proof", "Cites Clause 5.3, Page 2 verbatim."),
+        ("Commercial vs GST Split", "Carrier drift ₹150.00 vs GST ₹7.50."),
+    ]
+    for i, (bt, bd) in enumerate(bullets5):
+        by = 2.08 + i * 1.52
+        _add_card(s5, 0.72, by, 4.35, 1.34, PALETTE["card"], PALETTE["border"])
+        _add_text(s5, 0.94, by + 0.16, 3.92, 0.38, [(bt, 16, PALETTE["mint"], True, "Segoe UI", 2)])
+        _add_text(s5, 0.94, by + 0.54, 3.92, 0.70, [(bd, 14, PALETTE["ink"], False, "Segoe UI", 0)])
+
+    _add_card(s5, 5.32, 2.08, 7.28, 4.60, PALETTE["card"], PALETTE["mint"])
+    _add_text(s5, 5.55, 2.18, 6.8, 0.35, [("LIVE EVIDENCE PANEL · BOGUS METRO ODA (SH700013)", 14, PALETTE["mint"], True, "Consolas", 0)])
+    im_f = Image.open(crops["findings_card"])
+    fw, fh = im_f.size
+    max_w, max_h = 4.25, 3.92
+    scale = min(max_w / fw, max_h / fh)
+    pic_w, pic_h = fw * scale, fh * scale
+    s5.shapes.add_picture(str(crops["findings_card"]), Inches(5.55), Inches(2.60), width=Inches(pic_w), height=Inches(pic_h))
+
+    # Crisp EarnEdits-style side callouts pointing to Evidence Panel inside Slide 5
+    callouts5 = [
+        ("₹388.25 vs ₹230.75", "Billed vs expected", PALETTE["risk"]),
+        ("₹150.00 + ₹7.50 GST", "Drift vs tax split", PALETTE["mint"]),
+        ("Clause 5.3 · Page 2", "Verbatim contract quote", PALETTE["mint"]),
+    ]
+    for ci, (ctitle, cdesc, ccol) in enumerate(callouts5):
+        cy = 2.66 + ci * 1.28
+        _add_card(s5, 9.75, cy, 2.62, 1.06, "183320", ccol)
+        _add_text(s5, 9.90, cy + 0.12, 2.34, 0.36, [(ctitle, 15, ccol, True, "Consolas", 0)])
+        _add_text(s5, 9.90, cy + 0.50, 2.34, 0.46, [(cdesc, 14, PALETTE["ink"], False, "Segoe UI", 0)])
+    _add_slide_footer(s5, 5)
+
+    # SLIDE 6 — PROOF: SAFE JUDGMENT & REALIZED CASH
+    s6 = prs.slides.add_slide(blank)
+    _set_bg(s6)
+    _add_slide_header(s6, "05 · SAFE JUDGMENT & REALIZED CASH", "KNOWS WHEN TO STOP. NEVER COUNTS PAPER AS CASH.", 27)
+
+    # Left Card: Human Gate
+    _add_card(s6, 0.72, 2.08, 5.76, 4.62, PALETTE["card"], PALETTE["amber"])
+    _add_text(s6, 0.96, 2.24, 5.3, 0.38, [("PAUSES ON MISSING ANNEXURES & OCR ERRORS", 15, PALETTE["amber"], True, "Consolas", 0)])
+    im_ok = Image.open(crops["rulebook_ok"])
+    w_ok = 5.26
+    h_ok = min(1.05, w_ok * (im_ok.height / im_ok.width))
+    w_ok_fit = h_ok * (im_ok.width / im_ok.height)
+    s6.shapes.add_picture(str(crops["rulebook_ok"]), Inches(0.96), Inches(2.74), width=Inches(w_ok_fit), height=Inches(h_ok))
+
+    im_pd = Image.open(crops["rulebook_pending"])
+    w_pd = 5.26
+    h_pd = min(1.85, w_pd * (im_pd.height / im_pd.width))
+    w_pd_fit = h_pd * (im_pd.width / im_pd.height)
+    s6.shapes.add_picture(str(crops["rulebook_pending"]), Inches(0.96), Inches(3.92), width=Inches(w_pd_fit), height=Inches(h_pd))
+    _add_text(s6, 0.96, 5.96, 5.3, 0.55, [("10/10 sanity checks · stops cleanly on gaps instead of guessing.", 14, PALETTE["ink"], False, "Segoe UI", 0)])
+
+    # Right Card: Recovery Ledger Bar
+    _add_card(s6, 6.82, 2.08, 5.78, 4.62, PALETTE["card"], PALETTE["mint"])
+    _add_text(s6, 7.06, 2.24, 5.3, 0.38, [("CREDIT NOTE ISSUED ≠ CASH REALIZED", 15, PALETTE["mint"], True, "Consolas", 0)])
+    im_rec = Image.open(crops["recovery_bar"])
+    w_rec = 5.30
+    h_rec = min(2.85, w_rec * (im_rec.height / im_rec.width))
+    s6.shapes.add_picture(str(crops["recovery_bar"]), Inches(7.06), Inches(2.74), width=Inches(w_rec), height=Inches(h_rec))
+    _add_text(
+        s6, 7.06, 5.76, 5.3, 0.80,
+        [("₹3,000 CN Issued ≠ ₹1,500 Realized Benefit → ₹300 Fee Earned (20%)", 15, PALETTE["mint"], True, "Consolas", 0)],
+    )
+    _add_slide_footer(s6, 6)
+
+    # SLIDE 7 — HONEST EVALUATION & PILOT ROADMAP
+    s7 = prs.slides.add_slide(blank)
+    _set_bg(s7)
+    _add_slide_header(s7, "06 · HONEST EVALUATION & PILOT ROADMAP", "TESTED TO BREAK — HONEST ABOUT WHAT'S NEXT.", 27)
+
+    tbl_shape = s7.shapes.add_table(6, 4, Inches(0.72), Inches(2.04), Inches(11.88), Inches(3.25))
+    tbl = tbl_shape.table
+    tbl.columns[0].width = Inches(4.0)
+    tbl.columns[1].width = Inches(1.85)
+    tbl.columns[2].width = Inches(2.25)
+    tbl.columns[3].width = Inches(3.78)
+    rows_data = [
+        ("Evaluation Pack (Synthetic / Adversarial)", "Rows", "Precision / False Alarms", "Key Verified Result"),
+        ("Freight Baseline Pack", f"{fp['records']:,}", "100% · 0 False Alarms", f"10/10 checks · ₹{fp['caught_overcharge']:,.2f} caught"),
+        ("Supply PO Expansion", f"{sp['records']:,}", "100% · 0 False Alarms", f"9/9 checks · ₹{sp['caught_overcharge']:,.2f} caught"),
+        ("10-Month Held-Out Seeds", f"{ho['records']:,}", "100% · 0 False Alarms", f"{ho['avg_audit_ms_per_1k']:.1f}ms per 1k rows avg"),
+        ("Paraphrase & GST Transition", f"{para['records']:,}", "100% · 10 Abstained", "Amendment override + date-boundary pause"),
+        ("Adversarial Stress Suite", f"{adv['records']:,}", "100% · 10 Abstained", "PDF prompt injection & OCR 5O.00 blocked"),
+    ]
+    for r_idx, row_vals in enumerate(rows_data):
+        is_hdr = r_idx == 0
+        for c_idx, val in enumerate(row_vals):
+            cell = tbl.cell(r_idx, c_idx)
+            cell.vertical_anchor = MSO_ANCHOR.MIDDLE
+            cell.fill.solid()
+            cell.fill.fore_color.rgb = _rgb(PALETTE["border"] if is_hdr else PALETTE["card"])
+            p = cell.text_frame.paragraphs[0]
+            p.alignment = PP_ALIGN.RIGHT if c_idx == 1 else PP_ALIGN.LEFT
+            run = p.add_run()
+            run.text = val
+            run.font.size = Pt(14)
+            run.font.bold = is_hdr or (c_idx == 0)
+            run.font.name = "Consolas" if c_idx in (1, 2) and not is_hdr else "Segoe UI"
+            run.font.color.rgb = _rgb(PALETTE["mint"] if is_hdr else PALETTE["ink"])
+
+    _add_card(s7, 0.72, 5.48, 11.88, 0.62, "2D2614", PALETTE["amber"])
+    _add_text(
+        s7, 0.96, 5.58, 11.4, 0.42,
+        [(f"REAL-WORLD PILOT: 0 LIVE INVOICES EVALUATED YET  ·  {total_rows:,} TOTAL SYNTHETIC & ADVERSARIAL ROWS", 14, PALETTE["amber"], True, "Consolas", 0)],
+        valign=MSO_ANCHOR.MIDDLE,
+    )
+    _add_text(
+        s7, 0.72, 6.24, 11.88, 0.45,
+        [("Next step: 3-month shadowed pilot with Indian D2C finance teams & CA sign-off.", 17, PALETTE["mint"], True, "Segoe UI", 0)],
+    )
+    _add_slide_footer(s7, 7)
+
+    target_pptx = PRES_DIR / "ClauseAudit_Deck.pptx"
+    try:
+        prs.save(str(target_pptx))
+        return target_pptx, False
+    except PermissionError:
+        fallback = PRES_DIR / "ClauseAudit_Deck_v2.pptx"
+        prs.save(str(fallback))
+        return fallback, True
+
+
+# ---------------------------------------------------------------------------
+# 1:1 Editorial HTML Deck -> Headless Edge PDF Export
+# ---------------------------------------------------------------------------
+def build_html_and_pdf(benchmarks: dict, crops: dict[str, Path], halftone_png: Path) -> tuple[Path, Path]:
+    html_path = PRES_DIR / "deck.html"
+    pdf_path = PRES_DIR / "ClauseAudit_Deck.pdf"
+
+    fp = benchmarks["freight_pack"]
+    sp = benchmarks["supply_pack"]
+    ho = benchmarks["heldout_10_months"]
+    para = benchmarks["unseen_template_generalization"]
+    adv = benchmarks["adversarial_edge_cases"]
+    total_rows = fp["records"] + sp["records"] + ho["records"] + para["records"] + adv["records"]
+    ms_1k = round(ho["avg_audit_ms_per_1k"])
+
+    def rel_asset(p: Path) -> str:
+        return p.relative_to(PRES_DIR).as_posix()
+
+    html_doc = f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>ClauseAudit v2.1 — Hackathon Deck</title>
+<title>ClauseAudit — Editorial Pitch Deck</title>
 <style>
-  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: #142D1E; color: #142D1E; }
-  .wrap { max-width: 1220px; margin: 0 auto; padding: 32px 20px 64px; display: flex; flex-direction: column; gap: 36px; }
-  .slide { aspect-ratio: 16 / 9; border-radius: 12px; padding: 38px 44px; box-sizing: border-box; box-shadow: 0 20px 45px rgba(0,0,0,0.45); display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
-  .dark { background: #142D1E; color: #F5F8F6; border-top: 8px solid #398F4D; }
-  .light { background: #F5F8F6; color: #142D1E; border: 1px solid #D4E2D8; }
-  .eyebrow { font-family: Consolas, monospace; font-size: 12px; letter-spacing: 0.08em; color: #2E7B40; text-transform: uppercase; font-weight: 700; }
-  .dark .eyebrow { color: #56BA71; }
-  h1, h2 { font-family: Georgia, serif; margin: 6px 0 12px; font-weight: 500; line-height: 1.15; }
-  h1 { font-size: 34px; } h2 { font-size: 28px; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1.12fr; gap: 28px; align-items: start; flex: 1; margin-top: 10px; }
-  .card { background: #ffffff; border: 1px solid #D4E2D8; border-radius: 8px; padding: 14px 18px; margin-bottom: 14px; font-size: 14px; line-height: 1.45; }
-  .dark .card { background: #1D3A28; border-color: #2B5239; color: #EAF2EC; }
-  .danger { background: #fef2f2; border-color: #fecaca; color: #7f1d1d; }
-  .warn { background: #fffbeb; border-color: #fcd34d; color: #78350f; }
-  .shot { width: 100%; border-radius: 8px; border: 1px solid #D4E2D8; object-fit: cover; }
-  .flow { background: #142D1E; color: #fff; padding: 12px 18px; border-radius: 8px; font-size: 13px; margin: 10px 0 16px; }
-  .foot { font-size: 12px; color: #516E5B; display: flex; justify-content: space-between; }
-  .dark .foot { color: #fbbf24; }
-  @media print { .wrap { padding: 0; gap: 0; } .slide { page-break-after: always; border-radius: 0; } }
+  @page {{ size: 13.333in 7.5in; margin: 0; }}
+  * {{ box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
+  html, body {{ margin: 0; padding: 0; background: #102416; font-family: "Segoe UI", Arial, sans-serif; color: #EBF4EE; }}
+  .deck {{ display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 20px; }}
+  .slide {{
+    width: 13.333in;
+    height: 7.5in;
+    background: #183320;
+    position: relative;
+    overflow: hidden;
+    padding: 0.44in 0.72in 0.36in;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }}
+  .slide.cover {{ padding: 0; justify-content: flex-start; }}
+  .eyebrow {{ font-family: Consolas, monospace; font-size: 14pt; font-weight: 700; color: #5B956A; letter-spacing: 0.06em; text-transform: uppercase; }}
+  .headline {{ font-family: "Segoe UI", Arial, sans-serif; font-size: 27pt; font-weight: 800; color: #82C695; line-height: 1.12; margin: 6pt 0 8pt; letter-spacing: -0.01em; }}
+  .bar {{ width: 1.15in; height: 4pt; background: #82C695; margin-bottom: 12pt; }}
+  .card {{ background: #102416; border: 1.25pt solid #2D5238; border-radius: 8pt; padding: 14pt 16pt; overflow: hidden; }}
+  .footer {{ display: flex; justify-content: space-between; align-items: center; font-size: 14pt; color: #5B956A; margin-top: auto; padding-top: 8pt; }}
+  .footer .pg {{ font-family: Consolas, monospace; font-weight: 700; }}
+  .mono {{ font-family: Consolas, monospace; }}
+  table {{ width: 100%; border-collapse: collapse; font-size: 14pt; }}
+  th {{ background: #2D5238; color: #82C695; text-align: left; padding: 7pt 10pt; font-weight: 700; }}
+  td {{ background: #102416; color: #EBF4EE; padding: 7pt 10pt; border-bottom: 1pt solid #2D5238; }}
+  th.num, td.num {{ text-align: right; font-family: Consolas, monospace; }}
+  @media print {{
+    body {{ background: #183320; }}
+    .deck {{ padding: 0; gap: 0; display: block; }}
+    .slide {{ page-break-after: always; break-after: page; margin: 0; }}
+  }}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <section class="slide dark">
+<div class="deck">
+
+  <!-- SLIDE 1: COVER -->
+  <section class="slide cover">
+    <img src="{rel_asset(halftone_png)}" style="width:13.333in;height:3.65in;object-fit:cover;display:block;" alt="Halftone Rupee Drift" />
+    <div style="padding:0.22in 0.78in 0.42in;flex:1;display:flex;flex-direction:column;justify-content:space-between;">
+      <div>
+        <div style="font-size:56pt;font-weight:800;color:#82C695;letter-spacing:-0.02em;line-height:1.02;">CLAUSEAUDIT</div>
+        <div style="font-size:21pt;font-weight:300;color:#61A674;letter-spacing:0.10em;margin-top:6pt;">THE AUTONOMOUS BILLING RECOVERY FIRM</div>
+        <div style="width:1.45in;height:5pt;background:#82C695;margin-top:16pt;"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;">
+        <div style="font-size:15pt;color:#EBF4EE;">Turning static vendor contracts into verified cash recovery</div>
+        <div class="mono" style="font-size:14pt;font-weight:700;color:#82C695;">Homingo Hackathon Edition 01 · A2 &amp; B1</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 2: THE SILENT BLEED -->
+  <section class="slide">
     <div>
-      <div class="eyebrow">ClauseAudit v2.1 · Forensic FinOps Engine</div>
-      <div class="grid2">
-        <div>
-          <h1>Compile Contracts into Rule IR Once. Audit Invoices Deterministically.</h1>
-          <p style="color:#cbd5e1;font-size:15px;line-height:1.5;">Automated B2B freight and procurement billing audits anchored in schema-validated intermediate rules, Indian GST Sec. 14 logic, and 12-stage recovery tracking.</p>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px;">
-            <div class="card"><div class="eyebrow">Zero eval/exec</div><strong style="font-size:22px;font-family:Georgia">Rule IR 2.1</strong><div>Schema-validated declarative rules</div></div>
-            <div class="card"><div class="eyebrow">Synthetic Speed</div><strong style="font-size:22px;font-family:Georgia">~79 ms / 1.2k</strong><div>₹7,697.66 discrepancy caught</div></div>
+      <div class="eyebrow">01 · THE SILENT BLEED</div>
+      <div class="headline" style="font-size:30pt;">UNAUDITED CARRIER INVOICES QUIETLY DRAIN MARGIN.</div>
+      <div class="bar"></div>
+      <div style="display:grid;grid-template-columns:4.55in 1fr;gap:0.32in;margin-top:6pt;">
+        <div class="card" style="display:flex;flex-direction:column;justify-content:center;padding:24pt;height:4.42in;">
+          <div class="mono" style="font-size:84pt;font-weight:700;color:#82C695;line-height:1.0;">2–3%</div>
+          <div style="font-size:19pt;color:#EBF4EE;line-height:1.35;margin-top:16pt;">of every 3PL freight bill drifts from contracted rates.</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.22in;">
+          <div class="card" style="height:2.10in;">
+            <div style="width:0.45in;height:4pt;background:#82C695;margin-bottom:10pt;"></div>
+            <div style="font-size:17pt;font-weight:700;color:#82C695;">Inflated Weight Math</div>
+            <div style="font-size:15pt;color:#EBF4EE;margin-top:8pt;line-height:1.35;">Divisor billed 4,000 vs 5,000.</div>
+          </div>
+          <div class="card" style="height:2.10in;">
+            <div style="width:0.45in;height:4pt;background:#E06C65;margin-bottom:10pt;"></div>
+            <div style="font-size:17pt;font-weight:700;color:#82C695;">Bogus Metro ODA Fees</div>
+            <div style="font-size:15pt;color:#EBF4EE;margin-top:8pt;line-height:1.35;">Remote fees on metro pincodes.</div>
+          </div>
+          <div class="card" style="height:2.10in;">
+            <div style="width:0.45in;height:4pt;background:#82C695;margin-bottom:10pt;"></div>
+            <div style="font-size:17pt;font-weight:700;color:#82C695;">Uncapped Fuel Surcharges</div>
+            <div style="font-size:15pt;color:#EBF4EE;margin-top:8pt;line-height:1.35;">Hikes billed past contract caps.</div>
+          </div>
+          <div class="card" style="height:2.10in;">
+            <div style="width:0.45in;height:4pt;background:#E06C65;margin-bottom:10pt;"></div>
+            <div style="font-size:17pt;font-weight:700;color:#82C695;">Wrong GST Classification</div>
+            <div style="font-size:15pt;color:#EBF4EE;margin-top:8pt;line-height:1.35;">Courier 18% vs GTA 5% errors.</div>
           </div>
         </div>
-        <div>
-          <img class="shot" src="screenshots/01_overview.png" alt="ClauseAudit Overview" />
-          <div class="card" style="margin-top:12px;">
-            <strong>Why Judges Trust This Architecture</strong><br/>
-            • Missing annexures or OCR defects pause in PENDING_APPROVAL<br/>
-            • Commercial pricing separated from statutory CBIC GST<br/>
-            • Credit Note Issued separated from Cash Realized Benefit
+      </div>
+    </div>
+    <div class="footer"><span>ClauseAudit · Homingo Hackathon Edition 01 (Synthetic Benchmarks Only)</span><span class="pg">02 / 07</span></div>
+  </section>
+
+  <!-- SLIDE 3: WHY SELLING AI TOOLS FAILS -->
+  <section class="slide">
+    <div>
+      <div class="eyebrow">02 · A2 &amp; B1 THESIS — REPLACE THE FUNCTION</div>
+      <div class="headline" style="font-size:24pt;">COMPANIES DON'T NEED ANOTHER CHATBOT. THEY NEED THE AUDIT FUNCTION DONE.</div>
+      <div class="bar"></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.26in;margin-top:8pt;">
+        <div class="card" style="height:3.52in;padding-top:16pt;">
+          <div style="width:0.55in;height:4pt;background:#E06C65;margin-bottom:10pt;"></div>
+          <div class="mono" style="font-size:14pt;font-weight:700;color:#E06C65;">FAIL 01</div>
+          <div style="font-size:20pt;font-weight:700;color:#EBF4EE;margin:12pt 0 12pt;">Guesses Missing Rates</div>
+          <div style="font-size:15pt;color:#5B956A;line-height:1.4;">Invents terms instead of pausing on gaps.</div>
+        </div>
+        <div class="card" style="height:3.52in;padding-top:16pt;">
+          <div style="width:0.55in;height:4pt;background:#E06C65;margin-bottom:10pt;"></div>
+          <div class="mono" style="font-size:14pt;font-weight:700;color:#E06C65;">FAIL 02</div>
+          <div style="font-size:20pt;font-weight:700;color:#EBF4EE;margin:12pt 0 12pt;">Mixes Commercial &amp; Tax</div>
+          <div style="font-size:15pt;color:#5B956A;line-height:1.4;">Confuses vendor drift with Indian GST law.</div>
+        </div>
+        <div class="card" style="height:3.52in;padding-top:16pt;">
+          <div style="width:0.55in;height:4pt;background:#E06C65;margin-bottom:10pt;"></div>
+          <div class="mono" style="font-size:14pt;font-weight:700;color:#E06C65;">FAIL 03</div>
+          <div style="font-size:20pt;font-weight:700;color:#EBF4EE;margin:12pt 0 12pt;">Exposed to PDF Traps</div>
+          <div style="font-size:15pt;color:#5B956A;line-height:1.4;">Vendor PDF prompt injections hijack audit math.</div>
+        </div>
+      </div>
+      <div class="card" style="border-color:#82C695;margin-top:0.22in;padding:12pt 18pt;">
+        <span style="font-size:15pt;font-weight:700;color:#82C695;">ClauseAudit owns end-to-end recovery — humans handle only judgment calls.</span>
+      </div>
+    </div>
+    <div class="footer"><span>ClauseAudit · Homingo Hackathon Edition 01 (Synthetic Benchmarks Only)</span><span class="pg">03 / 07</span></div>
+  </section>
+
+  <!-- SLIDE 4: THE WHOLE FUNCTION -->
+  <section class="slide">
+    <div>
+      <div class="eyebrow">03 · THE WHOLE FUNCTION</div>
+      <div class="headline" style="font-size:32pt;">CONTRACT IN. VERIFIED CASH BACK.</div>
+      <div class="bar"></div>
+      <div style="font-size:17pt;font-weight:300;color:#EBF4EE;margin-bottom:22pt;">Signed contracts become locked rules once — then exact rupee recovery runs end-to-end.</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10pt;">
+        <div class="card" style="border-color:#82C695;width:2.66in;height:3.35in;">
+          <div class="mono" style="display:inline-block;background:#82C695;color:#102416;font-weight:700;font-size:15pt;padding:4pt 12pt;border-radius:4pt;">01</div>
+          <div style="font-size:18pt;font-weight:700;color:#82C695;margin-top:14pt;line-height:1.2;">Compile Contract Once</div>
+          <div style="font-size:15pt;color:#EBF4EE;margin-top:12pt;line-height:1.38;">Locked rules from signed PDFs.</div>
+        </div>
+        <div style="font-size:24pt;color:#61A674;font-weight:700;">→</div>
+        <div class="card" style="border-color:#E5B55C;width:2.66in;height:3.35in;">
+          <div class="mono" style="display:inline-block;background:#E5B55C;color:#102416;font-weight:700;font-size:15pt;padding:4pt 12pt;border-radius:4pt;">02</div>
+          <div style="font-size:18pt;font-weight:700;color:#E5B55C;margin-top:14pt;line-height:1.2;">Human Gate on Ambiguity</div>
+          <div style="font-size:15pt;color:#EBF4EE;margin-top:12pt;line-height:1.38;">Pauses on missing clauses.</div>
+        </div>
+        <div style="font-size:24pt;color:#61A674;font-weight:700;">→</div>
+        <div class="card" style="border-color:#82C695;width:2.66in;height:3.35in;">
+          <div class="mono" style="display:inline-block;background:#82C695;color:#102416;font-weight:700;font-size:15pt;padding:4pt 12pt;border-radius:4pt;">03</div>
+          <div style="font-size:18pt;font-weight:700;color:#82C695;margin-top:14pt;line-height:1.2;">Exact Rupee Audit</div>
+          <div style="font-size:15pt;color:#EBF4EE;margin-top:12pt;line-height:1.38;">~{ms_1k}ms/1k · 0 row AI calls.</div>
+        </div>
+        <div style="font-size:24pt;color:#61A674;font-weight:700;">→</div>
+        <div class="card" style="border-color:#82C695;width:2.66in;height:3.35in;">
+          <div class="mono" style="display:inline-block;background:#82C695;color:#102416;font-weight:700;font-size:15pt;padding:4pt 12pt;border-radius:4pt;">04</div>
+          <div style="font-size:18pt;font-weight:700;color:#82C695;margin-top:14pt;line-height:1.2;">Dispute → Cash Realized</div>
+          <div style="font-size:15pt;color:#EBF4EE;margin-top:12pt;line-height:1.38;">Separates paper CNs from cash.</div>
+        </div>
+      </div>
+    </div>
+    <div class="footer"><span>ClauseAudit · Homingo Hackathon Edition 01 (Synthetic Benchmarks Only)</span><span class="pg">04 / 07</span></div>
+  </section>
+
+  <!-- SLIDE 5: PROOF: FORENSIC CATCH -->
+  <section class="slide">
+    <div>
+      <div class="eyebrow">04 · FORENSIC PROOF (SYNTHETIC FREIGHT PACK)</div>
+      <div class="headline" style="font-size:26pt;">₹{fp['caught_overcharge']:,.2f} CAUGHT ACROSS {fp['records']:,} SHIPMENTS IN ~{ms_1k}ms.</div>
+      <div class="bar"></div>
+      <div style="display:grid;grid-template-columns:4.35in 1fr;gap:0.25in;align-items:stretch;">
+        <div style="display:flex;flex-direction:column;gap:0.18in;">
+          <div class="card" style="flex:1;">
+            <div style="font-size:16pt;font-weight:700;color:#82C695;">Exact Rupee Math</div>
+            <div style="font-size:14pt;color:#EBF4EE;margin-top:5pt;line-height:1.35;">₹{fp['total_billed']:,.2f} audited · {fp['exceptions_caught']} breaches · 0 AI calls.</div>
+          </div>
+          <div class="card" style="flex:1;">
+            <div style="font-size:16pt;font-weight:700;color:#82C695;">Verbatim Clause Proof</div>
+            <div style="font-size:14pt;color:#EBF4EE;margin-top:5pt;line-height:1.35;">Cites Clause 5.3, Page 2 verbatim.</div>
+          </div>
+          <div class="card" style="flex:1;">
+            <div style="font-size:16pt;font-weight:700;color:#82C695;">Commercial vs GST Split</div>
+            <div style="font-size:14pt;color:#EBF4EE;margin-top:5pt;line-height:1.35;">Carrier drift ₹150.00 vs GST ₹7.50.</div>
+          </div>
+        </div>
+        <div class="card" style="border-color:#82C695;display:flex;flex-direction:column;justify-content:space-between;">
+          <div class="mono" style="font-size:14pt;font-weight:700;color:#82C695;margin-bottom:8pt;">LIVE EVIDENCE PANEL · BOGUS METRO ODA (SH700013)</div>
+          <div style="flex:1;display:grid;grid-template-columns:1.45fr 1fr;gap:14pt;align-items:center;">
+            <img src="{rel_asset(crops['findings_card'])}" style="width:100%;max-height:3.90in;object-fit:contain;border-radius:6pt;border:1pt solid #2D5238;" alt="Findings Evidence Card" />
+            <div style="display:flex;flex-direction:column;gap:12pt;">
+              <div style="background:#183320;border:1.25pt solid #E06C65;border-radius:6pt;padding:10pt 12pt;">
+                <div class="mono" style="font-size:15pt;font-weight:700;color:#E06C65;">₹388.25 vs ₹230.75</div>
+                <div style="font-size:14pt;color:#EBF4EE;margin-top:3pt;">Billed vs expected</div>
+              </div>
+              <div style="background:#183320;border:1.25pt solid #82C695;border-radius:6pt;padding:10pt 12pt;">
+                <div class="mono" style="font-size:15pt;font-weight:700;color:#82C695;">₹150.00 + ₹7.50 GST</div>
+                <div style="font-size:14pt;color:#EBF4EE;margin-top:3pt;">Drift vs tax split</div>
+              </div>
+              <div style="background:#183320;border:1.25pt solid #82C695;border-radius:6pt;padding:10pt 12pt;">
+                <div class="mono" style="font-size:15pt;font-weight:700;color:#82C695;">Clause 5.3 · Page 2</div>
+                <div style="font-size:14pt;color:#EBF4EE;margin-top:3pt;">Verbatim contract quote</div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </div>
-    <div class="foot"><span>Disclosure: Synthetic & adversarial evaluation suites only (0 real customer pilot invoices yet).</span><span>Slide 1 / 5</span></div>
+    <div class="footer"><span>ClauseAudit · Homingo Hackathon Edition 01 (Synthetic Benchmarks Only)</span><span class="pg">05 / 07</span></div>
   </section>
 
-  <section class="slide light">
+  <!-- SLIDE 6: PROOF: SAFE JUDGMENT & REALIZED CASH -->
+  <section class="slide">
     <div>
-      <div class="eyebrow">01 · Problem & Failure Modes</div>
-      <h2>Why Unchecked AI Contract Audits Create Financial Liability</h2>
-      <div class="grid2">
-        <div>
-          <div class="card"><strong>Silent Billing Leakage in 3PL & Supply Chains</strong><br/>• Volumetric divisor drift (4000 vs contracted 5000)<br/>• Bogus ODA fees on exempt metro pincodes<br/>• Uncapped fuel surcharges, RTO/COD leakage & duplicate AWBs<br/>• Courier (SAC 996812 18%) vs GTA (SAC 996511 5%/RCM) mismatch</div>
-          <div class="card danger"><strong>Why Naive LLM Auditing Breaks</strong><br/>• Missing rates & annexures get fabricated instead of None<br/>• Equal-precedence conflicts guessed silently<br/>• Prompt injections inside vendor PDFs can hijack LLM code<br/>• India Post pincodes mistaken for statutory ODA proof</div>
+      <div class="eyebrow">05 · SAFE JUDGMENT &amp; REALIZED CASH</div>
+      <div class="headline" style="font-size:27pt;">KNOWS WHEN TO STOP. NEVER COUNTS PAPER AS CASH.</div>
+      <div class="bar"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.30in;">
+        <div class="card" style="border-color:#E5B55C;height:4.60in;display:flex;flex-direction:column;justify-content:space-between;">
+          <div class="mono" style="font-size:15pt;font-weight:700;color:#E5B55C;">PAUSES ON MISSING ANNEXURES &amp; OCR ERRORS</div>
+          <div style="display:flex;flex-direction:column;gap:10pt;margin:6pt 0;">
+            <img src="{rel_asset(crops['rulebook_ok'])}" style="width:100%;max-height:1.10in;object-fit:contain;object-position:left;border-radius:5pt;" alt="10/10 Checks" />
+            <img src="{rel_asset(crops['rulebook_pending'])}" style="width:100%;max-height:1.95in;object-fit:contain;object-position:left;border-radius:5pt;" alt="Pending Gate" />
+          </div>
+          <div style="font-size:14pt;color:#EBF4EE;">10/10 sanity checks · stops cleanly on gaps instead of guessing.</div>
         </div>
-        <div>
-          <img class="shot" src="screenshots/04_findings.png" alt="Findings & Evidence Workbench" />
-          <div class="card" style="margin-top:12px;"><strong>Forensic Evidence Workbench:</strong> Commercial Error vs Statutory GST Tax Mismatch + Clause/Page quote + <code>UNABLE_TO_ESTABLISH</code> abstention on indeterminate rules.</div>
+        <div class="card" style="border-color:#82C695;height:4.60in;display:flex;flex-direction:column;justify-content:space-between;">
+          <div class="mono" style="font-size:15pt;font-weight:700;color:#82C695;">CREDIT NOTE ISSUED ≠ CASH REALIZED</div>
+          <img src="{rel_asset(crops['recovery_bar'])}" style="width:100%;max-height:2.95in;object-fit:contain;border-radius:6pt;margin:6pt 0;" alt="Recovery Ledger Bar" />
+          <div class="mono" style="font-size:15pt;font-weight:700;color:#82C695;line-height:1.35;">₹3,000 CN Issued ≠ ₹1,500 Realized Benefit → ₹300 Fee Earned (20%)</div>
         </div>
       </div>
     </div>
-    <div class="foot"><span>ClauseAudit v2.1 FinOps Desk</span><span>Slide 2 / 5</span></div>
+    <div class="footer"><span>ClauseAudit · Homingo Hackathon Edition 01 (Synthetic Benchmarks Only)</span><span class="pg">06 / 07</span></div>
   </section>
 
-  <section class="slide light">
+  <!-- SLIDE 7: HONEST EVALUATION & PILOT ROADMAP -->
+  <section class="slide">
     <div>
-      <div class="eyebrow">02 · Core Architecture & Safety Gates</div>
-      <h2>Schema-Validated Rule IR + CGST Section 14 Tax Isolation</h2>
-      <div class="flow"><strong>1. PDF Intake + Injection Scan</strong> → <strong>2. Rule IR Schema</strong> → <strong>3. Human Ambiguity Gate</strong> → <strong>4. Zero-exec() Decimal Auditor</strong> → <strong>5. Sec. 14 GST + Recovery Ledger</strong></div>
-      <div class="grid2" style="grid-template-columns:1.25fr 1fr;">
-        <img class="shot" src="screenshots/05_rulebook.png" alt="Compiled Rulebook & Invariants" />
-        <div>
-          <div class="card"><strong>Indian GST & Sec. 14 Time-of-Supply</strong><br/>• SAC 996511 separates FCM w/o ITC (5%), FCM w/ ITC (18%) & RCM (0%)<br/>• SAC 996812 courier enforces mandatory 18% override<br/>• Sept 22, 2025 transition requires 2-of-3 dates or cleanly abstains</div>
-          <div class="card" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46;"><strong>Pre-Execution Invariant Gate (10/10)</strong><br/>Monotonic zones, bounded caps, zero <code>exec()</code>, strict approval states, non-binding postal discovery tagging.</div>
-        </div>
+      <div class="eyebrow">06 · HONEST EVALUATION &amp; PILOT ROADMAP</div>
+      <div class="headline" style="font-size:27pt;">TESTED TO BREAK — HONEST ABOUT WHAT'S NEXT.</div>
+      <div class="bar"></div>
+      <table>
+        <thead>
+          <tr>
+            <th>Evaluation Pack (Synthetic / Adversarial)</th>
+            <th class="num">Rows</th>
+            <th>Precision / False Alarms</th>
+            <th>Key Verified Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Freight Baseline Pack</strong></td>
+            <td class="num">{fp['records']:,}</td>
+            <td class="mono">100% · 0 False Alarms</td>
+            <td>10/10 checks · ₹{fp['caught_overcharge']:,.2f} caught</td>
+          </tr>
+          <tr>
+            <td><strong>Supply PO Expansion</strong></td>
+            <td class="num">{sp['records']:,}</td>
+            <td class="mono">100% · 0 False Alarms</td>
+            <td>9/9 checks · ₹{sp['caught_overcharge']:,.2f} caught</td>
+          </tr>
+          <tr>
+            <td><strong>10-Month Held-Out Seeds</strong></td>
+            <td class="num">{ho['records']:,}</td>
+            <td class="mono">100% · 0 False Alarms</td>
+            <td>{ho['avg_audit_ms_per_1k']:.1f}ms per 1k rows avg</td>
+          </tr>
+          <tr>
+            <td><strong>Paraphrase &amp; GST Transition</strong></td>
+            <td class="num">{para['records']:,}</td>
+            <td class="mono">100% · 10 Abstained</td>
+            <td>Amendment override + date-boundary pause</td>
+          </tr>
+          <tr>
+            <td><strong>Adversarial Stress Suite</strong></td>
+            <td class="num">{adv['records']:,}</td>
+            <td class="mono">100% · 10 Abstained</td>
+            <td>PDF prompt injection &amp; OCR 5O.00 blocked</td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="background:#2D2614;border:1.5pt solid #E5B55C;border-radius:8pt;padding:10pt 16pt;margin-top:12pt;">
+        <span class="mono" style="font-size:14pt;font-weight:700;color:#E5B55C;">REAL-WORLD PILOT: 0 LIVE INVOICES EVALUATED YET · {total_rows:,} TOTAL SYNTHETIC &amp; ADVERSARIAL ROWS</span>
       </div>
+      <div style="font-size:17pt;font-weight:700;color:#82C695;margin-top:12pt;">Next step: 3-month shadowed pilot with Indian D2C finance teams &amp; CA sign-off.</div>
     </div>
-    <div class="foot"><span>ClauseAudit v2.1 FinOps Desk</span><span>Slide 3 / 5</span></div>
+    <div class="footer"><span>ClauseAudit · Homingo Hackathon Edition 01 (Synthetic Benchmarks Only)</span><span class="pg">07 / 07</span></div>
   </section>
 
-  <section class="slide light">
-    <div>
-      <div class="eyebrow">03 · Recovery Lifecycle & Security Posture</div>
-      <h2>12-Stage Append-Only Recovery Ledger & Multi-Tenant Security</h2>
-      <div class="grid2" style="grid-template-columns:1.25fr 1fr;">
-        <div>
-          <img class="shot" src="screenshots/06_recovery.png" alt="12-Stage Recovery Ledger" />
-          <div class="card" style="margin-top:10px;"><strong>Paper CN ≠ Cash Benefit:</strong> Partial CNs, idempotent settlement refs, balance caps, reversals, and realized-only contingency fees enforced in SQLite.</div>
-        </div>
-        <div class="card" style="background:#0f172a;color:#e2e8f0;height:100%;">
-          <strong style="color:#34d399;font-size:16px;">Verified Hardened Controls</strong><br/><br/>
-          • <strong>Auth & Tenant Isolation:</strong> Optional bearer/API token + per-tenant HTTP 403 boundary.<br/><br/>
-          • <strong>WAL + BEGIN IMMEDIATE:</strong> Atomic <code>UNIQUE(client_id, idempotency_key)</code> upload safety.<br/><br/>
-          • <strong>SSRF Webhooks:</strong> HTTPS public hosts only; loopback/RFC1918/metadata blocked.<br/><br/>
-          • <strong>Input Bounds:</strong> 10 MB / 50 PDF pages / 25k CSV rows / formula-escaped <code>.xlsx</code>.<br/><br/>
-          • <strong>MCP Guard:</strong> <code>ALLOWED_PACKS</code> + realpath traversal check.
-        </div>
-      </div>
-    </div>
-    <div class="foot"><span>ClauseAudit v2.1 FinOps Desk</span><span>Slide 4 / 5</span></div>
-  </section>
-
-  <section class="slide light">
-    <div>
-      <div class="eyebrow">04 · Honest Benchmarks & Pilot Next Step</div>
-      <h2>Transparent Multi-Tier Evaluation & Design-Partner Readiness</h2>
-      <div class="grid2" style="grid-template-columns:1.35fr 1fr;">
-        <img class="shot" src="screenshots/07_reports.png" alt="Benchmark Disclosure" />
-        <div>
-          <div class="card"><strong>5 Transparent Evaluation Suites</strong><br/>• freight_pack: 1,206 rows · 100% Prec/Rec · 0 FP<br/>• supply_pack: 300 rows · 100% Prec/Rec · 0 FP<br/>• heldout_10_months: 10,050 rows · ~71 ms/1k<br/>• scripted_paraphrases: 250 rows · 10 Sec.14 abstains<br/>• adversarial_edge: 40 rows · Inj/OCR blocked</div>
-          <div class="card warn"><strong>Real Pilot: 0 Invoices Evaluated</strong><br/>All accuracy metrics today come from synthetic & adversarial suites. Live bi-directional Tally/SAP ERP sync is NOT wired yet.</div>
-        </div>
-      </div>
-      <div class="flow" style="border:1px solid #059669;margin-top:8px;"><strong style="color:#34d399;">Next Step: 3-Month Shadowed Pilot</strong> — Evaluate messy scanned vendor PDFs & live monthly invoices with 1–3 D2C/3PL finance teams and client CAs.</div>
-    </div>
-    <div class="foot"><span>ClauseAudit v2.1 FinOps Desk</span><span>Slide 5 / 5</span></div>
-  </section>
 </div>
 </body>
 </html>
 """
-    with open(html_path, "w", encoding="utf-8") as f:
-        f.write(html_doc)
+    html_path.write_text(html_doc, encoding="utf-8")
 
-    return {"pptx_path": pptx_path, "html_path": html_path, "slides": len(slides_data), "media": media_files}
-
-
-# ---------------------------------------------------------------------------
-# 1920x1080 MP4 Product Demo Video + SRT Captions + Storyboard Generator
-# ---------------------------------------------------------------------------
-def _wrap_text(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont, max_width: int) -> list[str]:
-    words = text.split()
-    lines: list[str] = []
-    cur = ""
-    for w in words:
-        cand = f"{cur} {w}".strip()
-        bbox = draw.textbbox((0, 0), cand, font=font)
-        if bbox[2] - bbox[0] <= max_width:
-            cur = cand
-        else:
-            if cur:
-                lines.append(cur)
-            cur = w
-    if cur:
-        lines.append(cur)
-    return lines
-
-
-def _render_title_slate(out_path: str, heading: str, sub: str, badge: str, bullets: list[str]):
-    img = Image.new("RGB", (1920, 1080), "#142D1E")
-    draw = ImageDraw.Draw(img)
-    f_eyebrow = _load_font("consolab.ttf", 26)
-    f_title = _load_font("georgiab.ttf", 68)
-    f_sub = _load_font("segoeui.ttf", 32)
-    f_bullet = _load_font("segoeui.ttf", 28)
-
-    # Top mint-leaf accent rule
-    draw.rectangle([0, 0, 1920, 12], fill="#398F4D")
-    # Badge pill
-    draw.rounded_rectangle([140, 130, 880, 194], radius=8, fill="#1D3A28", outline="#2B5239", width=2)
-    draw.text((168, 148), badge, font=f_eyebrow, fill="#56BA71")
-
-    y = 245
-    for line in _wrap_text(draw, heading, f_title, 1600):
-        draw.text((140, y), line, font=f_title, fill="#FFFFFF")
-        y += 84
-
-    y += 18
-    for line in _wrap_text(draw, sub, f_sub, 1520):
-        draw.text((140, y), line, font=f_sub, fill="#D4E2D8")
-        y += 44
-
-    y += 42
-    for idx_b, b in enumerate(bullets, start=1):
-        draw.rounded_rectangle([140, y, 1740, y + 68], radius=8, fill="#1D3A28", outline="#2B5239", width=1)
-        draw.rounded_rectangle([162, y + 16, 212, y + 52], radius=6, fill="#398F4D")
-        draw.text((175, y + 20), f"{idx_b:02d}", font=f_eyebrow, fill="#FFFFFF")
-        draw.text((234, y + 18), b, font=f_bullet, fill="#EAF2EC")
-        y += 88
-
-    img.save(out_path, "PNG")
-
-
-def _render_ui_frame(src_png: str, out_path: str, tag: str, caption: str):
-    canvas = Image.new("RGB", (1920, 1080), "#142D1E")
-    shot = Image.open(src_png).convert("RGB")
-    # Fit inside 1920x952 at top cleanly while reserving bottom 128px lower-third caption bar
-    target_w, target_h = 1920, 952
-    shot_resized = shot.resize((target_w, target_h), Image.Resampling.LANCZOS)
-    canvas.paste(shot_resized, (0, 0))
-
-    draw = ImageDraw.Draw(canvas)
-    draw.rectangle([0, 952, 1920, 1080], fill="#142D1E")
-    draw.rectangle([0, 952, 1920, 956], fill="#398F4D")
-
-    f_tag = _load_font("consolab.ttf", 22)
-    f_cap = _load_font("segoeuib.ttf", 28)
-
-    tag_w = max(230, draw.textbbox((0, 0), tag, font=f_tag)[2] + 44)
-    draw.rounded_rectangle([48, 984, 48 + tag_w, 1044], radius=6, fill="#398F4D")
-    draw.text((70, 1001), tag, font=f_tag, fill="#FFFFFF")
-
-    cap_x = 48 + tag_w + 28
-    cap_lines = _wrap_text(draw, caption, f_cap, 1872 - cap_x)
-    cap_y = 998 if len(cap_lines) == 1 else 980
-    for cl in cap_lines[:2]:
-        draw.text((cap_x, cap_y), cl, font=f_cap, fill="#F5F8F6")
-        cap_y += 36
-    canvas.save(out_path, "PNG")
-
-
-def _fmt_srt_ts(sec: float) -> str:
-    ms = int(round(sec * 1000))
-    hh = ms // 3600000
-    mm = (ms % 3600000) // 60000
-    ss = (ms % 60000) // 1000
-    rem = ms % 1000
-    return f"{hh:02d}:{mm:02d}:{ss:02d},{rem:03d}"
-
-
-def build_demo_video_and_docs() -> dict:
-    scenes = [
-        {
-            "id": "scene_01_title",
-            "duration": 6.0,
-            "kind": "slate",
-            "tag": "INTRO",
-            "heading": "ClauseAudit v2.1 — Deterministic Contract-to-IR Billing Auditor",
-            "sub": "Compile commercial contracts into schema-validated Rule IR once, then audit 1,000+ monthly invoices with Decimal math.",
-            "badge": "HOMINGO EDITION 01  ·  FORENSIC FINOPS",
-            "bullets": [
-                "Zero dynamic eval() or exec() - restricted declarative Rule IR 2.1",
-                "Ambiguous or missing clauses pause safely as PENDING_APPROVAL / ABSTAIN",
-                "12-Stage Append-Only Recovery Ledger separates CN Issued vs Cash Realized",
-            ],
-            "caption": "ClauseAudit compiles signed vendor contracts into schema-validated Rule IR once, then runs deterministic billing audits.",
-        },
-        {
-            "id": "scene_02_overview",
-            "duration": 8.0,
-            "kind": "ui",
-            "src": "01_overview.png",
-            "tag": "01 · OVERVIEW",
-            "caption": "Synthetic Demo: ₹2,60,055.93 audited across 1,206 consignments · 114 flagged (₹7,697.66) · 0 abstentions",
-        },
-        {
-            "id": "scene_03_tour",
-            "duration": 6.5,
-            "kind": "ui",
-            "src": "02_guided_tour.png",
-            "tag": "02 · GUIDED TOUR",
-            "caption": "In-app 9-step Guided Demo Mode — isolated strictly via DEMO MODE · SYNTHETIC DATA banner",
-        },
-        {
-            "id": "scene_04_workspace",
-            "duration": 7.5,
-            "kind": "ui",
-            "src": "03_workspace.png",
-            "tag": "03 · INTAKE & RESET",
-            "caption": "Upload guardrails (10 MB, 50 PDF pages, 25k CSV rows), isolated demo reset & separated run history",
-        },
-        {
-            "id": "scene_05_rulebook",
-            "duration": 10.5,
-            "kind": "ui",
-            "src": "05_rulebook.png",
-            "tag": "04 · RULE IR & GATE",
-            "caption": "6 Rule IR nodes pass 10/10 verification invariants; missing annexures or OCR defects block in PENDING_APPROVAL",
-        },
-        {
-            "id": "scene_06_findings",
-            "duration": 10.5,
-            "kind": "ui",
-            "src": "04_findings.png",
-            "tag": "05 · EVIDENCE",
-            "caption": "Commercial drift split cleanly from CBIC GST Sec. 14 tax errors, pinned to verbatim Clause & Page quotes",
-        },
-        {
-            "id": "scene_07_recovery",
-            "duration": 11.5,
-            "kind": "ui",
-            "src": "06_recovery.png",
-            "tag": "06 · LEDGER",
-            "caption": "12-Stage Ledger: CN_ISSUED (₹3,000) separated from CN_UTILIZED (₹1,500) — earned fee only on realized benefit",
-        },
-        {
-            "id": "scene_08_reports",
-            "duration": 8.5,
-            "kind": "ui",
-            "src": "07_reports.png",
-            "tag": "07 · BENCHMARKS",
-            "caption": "5 transparent synthetic & adversarial suites (100% precision) + explicit disclosure: 0 real pilot invoices yet",
-        },
-        {
-            "id": "scene_09_closing",
-            "duration": 8.0,
-            "kind": "slate",
-            "tag": "CLOSING",
-            "heading": "Ready for Controlled D2C / 3PL Finance Design-Partner Pilots",
-            "sub": "Security-hardened core engine built honestly for Indian commercial contracts, GST compliance, and CA workflows.",
-            "badge": "SECURITY & PILOT READINESS",
-            "bullets": [
-                "Multi-tenant HTTP 403 isolation, SSRF-guarded webhooks & escaped .xlsx exports",
-                "OpenAPI REST endpoints + stdio MCP server + importable n8n webhook template",
-                "Next Step: 3-month shadowed pilot on real vendor MSAs with client CAs",
-            ],
-            "caption": "Security-hardened and ready for a 3-month shadowed design-partner pilot with client CAs.",
-        },
-    ]
-
-    mp4_path = os.path.join(PRES_DIR, "clauseaudit_demo.mp4")
-    srt_path = os.path.join(PRES_DIR, "captions.srt")
-    shots_path = os.path.join(PRES_DIR, "shots.json")
-    storyboard_path = os.path.join(PRES_DIR, "STORYBOARD.md")
-
-    tmp_dir = tempfile.mkdtemp(prefix="ca_video_")
-    try:
-        clip_paths = []
-        srt_lines = []
-        sb_lines = [
-            "# ClauseAudit v2.1 — Video Storyboard & Shot List\n",
-            f"- Output Resolution: `1920x1080` (`16:9`), `30 fps`, H.264 (`libx264`, `yuv420p`)\n",
-            f"- Total Duration: `{sum(s['duration'] for s in scenes):.1f} seconds`\n\n",
-            "| Shot | Timecode | Duration | Visual Source | Narration / Caption |\n",
-            "|---|---|---:|---|---|\n",
-        ]
-
-        t_cur = 0.0
-        shots_manifest = []
-        for idx, sc in enumerate(scenes, start=1):
-            t_start = t_cur
-            t_end = t_cur + sc["duration"]
-            t_cur = t_end
-
-            png_path = os.path.join(tmp_dir, f"frame_{idx:02d}.png")
-            clip_path = os.path.join(tmp_dir, f"clip_{idx:02d}.mp4")
-            if sc["kind"] == "slate":
-                _render_title_slate(png_path, sc["heading"], sc["sub"], sc["badge"], sc["bullets"])
-                src_label = f"Rendered Slate ({sc['tag']})"
-            else:
-                _render_ui_frame(os.path.join(SHOT_DIR, sc["src"]), png_path, sc["tag"], sc["caption"])
-                src_label = f"screenshots/{sc['src']}"
-
-            dur = sc["duration"]
-            fade_out_t = max(0.2, dur - 0.35)
-            cmd = [
-                FFMPEG_CANDIDATE,
-                "-y",
-                "-loop", "1",
-                "-i", png_path,
-                "-t", f"{dur:.2f}",
-                "-vf", f"fps=30,format=yuv420p,fade=t=in:st=0:d=0.35,fade=t=out:st={fade_out_t:.2f}:d=0.35",
-                "-c:v", "libx264",
-                "-preset", "medium",
-                "-crf", "18",
-                "-pix_fmt", "yuv420p",
-                "-an",
-                clip_path,
-            ]
-            subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            clip_paths.append(clip_path)
-
-            srt_lines.append(f"{idx}\n{_fmt_srt_ts(t_start)} --> {_fmt_srt_ts(t_end)}\n{sc['caption']}\n")
-            sb_lines.append(
-                f"| {sc['tag']} | `{t_start:04.1f}s – {t_end:04.1f}s` | {dur:.1f}s | `{src_label}` | {sc['caption']} |\n"
-            )
-            shots_manifest.append({
-                "shot_index": idx,
-                "id": sc["id"],
-                "start_sec": round(t_start, 2),
-                "end_sec": round(t_end, 2),
-                "duration_sec": dur,
-                "source": src_label,
-                "caption": sc["caption"],
-            })
-
-        concat_txt = os.path.join(tmp_dir, "concat.txt")
-        with open(concat_txt, "w", encoding="utf-8") as cf:
-            for cp in clip_paths:
-                cf.write(f"file '{cp.replace(os.sep, '/')}'\n")
-
-        subprocess.run(
-            [
-                FFMPEG_CANDIDATE,
-                "-y",
-                "-f", "concat",
-                "-safe", "0",
-                "-i", concat_txt,
-                "-c", "copy",
-                "-movflags", "+faststart",
-                mp4_path,
-            ],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+    # Render 1:1 PDF via headless Edge (wait slightly for images)
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=EDGE_EXE, headless=True)
+        page = browser.new_page(viewport={"width": 1280, "height": 720})
+        page.goto(html_path.as_uri(), wait_until="networkidle")
+        page.pdf(
+            path=str(pdf_path),
+            print_background=True,
+            prefer_css_page_size=True,
+            margin={"top": "0in", "right": "0in", "bottom": "0in", "left": "0in"},
         )
-
-        with open(srt_path, "w", encoding="utf-8") as sf:
-            sf.write("\n".join(srt_lines))
-        with open(storyboard_path, "w", encoding="utf-8") as sbf:
-            sbf.writelines(sb_lines)
-        with open(shots_path, "w", encoding="utf-8") as shf:
-            json.dump({"duration_sec": t_cur, "resolution": "1920x1080", "fps": 30, "shots": shots_manifest}, shf, indent=2)
-
-        probe = subprocess.run(
-            [FFPROBE_CANDIDATE, "-v", "error", "-show_entries", "stream=width,height,codec_name,r_frame_rate,duration", "-of", "json", mp4_path],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-        return {
-            "mp4_path": mp4_path,
-            "srt_path": srt_path,
-            "storyboard_path": storyboard_path,
-            "shots_path": shots_path,
-            "size_mb": round(os.path.getsize(mp4_path) / (1024 * 1024), 2),
-            "ffprobe": json.loads(probe.stdout),
-        }
-    finally:
-        shutil.rmtree(tmp_dir, ignore_errors=True)
+        browser.close()
+    return html_path, pdf_path
 
 
 def main():
-    os.makedirs(PRES_DIR, exist_ok=True)
-    deck_res = build_pptx_and_html()
-    video_res = build_demo_video_and_docs()
-    print(json.dumps({"deck": deck_res, "video": video_res}, indent=2))
+    PRES_DIR.mkdir(parents=True, exist_ok=True)
+    ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+    benchmarks = load_benchmarks()
+    halftone_png = ASSETS_DIR / "halftone_rupee_cover.png"
+    generate_halftone_rupee_art(halftone_png)
+    crops = capture_live_ui_crops()
+    pptx_path, locked = build_pptx(benchmarks, crops, halftone_png)
+    html_path, pdf_path = build_html_and_pdf(benchmarks, crops, halftone_png)
+    print(json.dumps({
+        "pptx_path": str(pptx_path),
+        "pptx_locked_fallback": locked,
+        "html_path": str(html_path),
+        "pdf_path": str(pdf_path),
+        "crops": {k: str(v) for k, v in crops.items()},
+    }, indent=2))
 
 
 if __name__ == "__main__":

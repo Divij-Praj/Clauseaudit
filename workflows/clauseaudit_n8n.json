@@ -1,65 +1,207 @@
 {
-  "name": "ClauseAudit — Contract-to-Code Forensic Cost-Recovery Firm",
+  "name": "ClauseAudit v2.1 — Autonomous Contract-to-Recovery Automation",
   "nodes": [
     {
-      "parameters": {"httpMethod": "POST", "path": "clauseaudit-ingest", "responseMode": "onReceived"},
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "clauseaudit-ingest",
+        "responseMode": "onReceived"
+      },
       "id": "ingest-trigger",
       "name": "1. New Carrier/Vendor Invoice Trigger",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [220, 240]
+      "position": [160, 220]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.CLAUSEAUDIT_API_URL || 'http://localhost:8000' }}/v1/demo/audit",
+        "url": "={{ $env.CLAUSEAUDIT_API_URL || 'http://127.0.0.1:8010' }}/v1/demo/audit",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "X-API-Token", "value": "={{ $env.CLAUSEAUDIT_API_TOKEN || '' }}"},
+            {"name": "X-Olostep-Key", "value": "={{ $env.OLOSTEP_API_KEY || '' }}"}
+          ]
+        },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ pack: $json.pack || 'freight_pack', client_id: $json.client_id || 'vedic-naturals' }) }}"
+        "jsonBody": "={{ JSON.stringify({ pack: $json.pack || 'freight_pack', client_id: $json.client_id || 'vedic-naturals', use_llm: Boolean($json.use_llm) }) }}"
       },
       "id": "run-audit",
-      "name": "2. Compile Contract & Forensic Audit",
+      "name": "2. Compile Rule IR & Audit Lines",
       "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4,
-      "position": [480, 240]
+      "typeVersion": 4.2,
+      "position": [420, 220]
     },
     {
       "parameters": {
-        "conditions": {"number": [{"value1": "={{ $json.economics.total_overcharge_caught }}", "operation": "larger", "value2": 0}]}
+        "conditions": {
+          "number": [
+            {"value1": "={{ ($json.verification && $json.verification.pending_rule_approvals) ? $json.verification.pending_rule_approvals.length : 0 }}", "operation": "equal", "value2": 0},
+            {"value1": "={{ ($json.economics && $json.economics.total_overcharge_caught) ? $json.economics.total_overcharge_caught : 0 }}", "operation": "larger", "value2": 0}
+          ]
+        }
       },
-      "id": "overcharge-gate",
-      "name": "3. Overcharge Detected Gate",
+      "id": "approval-and-claim-gate",
+      "name": "3. Zero Ambiguity & Discrepancy Gate",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [740, 240]
-    },
-    {
-      "parameters": {"httpMethod": "POST", "path": "clauseaudit-vendor-reply", "responseMode": "lastNode"},
-      "id": "reply-hook",
-      "name": "4. Inbound Credit Note Reply Hook",
-      "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2,
-      "position": [220, 460]
+      "position": [680, 220]
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.CLAUSEAUDIT_API_URL || 'http://localhost:8000' }}/v1/webhooks/vendor-reply",
+        "url": "={{ $env.CLAUSEAUDIT_API_URL || 'http://127.0.0.1:8010' }}/v1/disputes/dispatch",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "X-API-Token", "value": "={{ $env.CLAUSEAUDIT_API_TOKEN || '' }}"}
+          ]
+        },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ run_id: $json.run_id, text: $json.text }) }}"
+        "jsonBody": "={{ JSON.stringify({ run_id: $json.run_id, channel: 'n8n Automation (Email + WhatsApp)', webhook_url: $env.CLAUSEAUDIT_DISPUTE_NOTIFY_URL || '' }) }}"
+      },
+      "id": "dispatch-dispute",
+      "name": "4a. Record Dispute Dispatch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [960, 140]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ ($env.CLAUSEAUDIT_API_URL || 'http://127.0.0.1:8010') + '/v1/runs/' + $('2. Compile Rule IR & Audit Lines').item.json.run_id + '/export.xlsx' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "X-API-Token", "value": "={{ $env.CLAUSEAUDIT_API_TOKEN || '' }}"}
+          ]
+        },
+        "options": {"response": {"response": {"responseFormat": "file"}}}
+      },
+      "id": "download-xlsx",
+      "name": "5a. Fetch 5-Sheet CA Excel Pack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1220, 140]
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "string": [
+            {"name": "action_required", "value": "HUMAN_RULE_IR_SIGNOFF_OR_ZERO_CLAIM"},
+            {"name": "run_id", "value": "={{ $json.run_id }}"}
+          ]
+        }
+      },
+      "id": "hold-for-human",
+      "name": "4b. Pause for Human Partner Approval",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [960, 320]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "clauseaudit-vendor-reply",
+        "responseMode": "lastNode"
+      },
+      "id": "reply-hook",
+      "name": "6. Inbound Vendor Reply Hook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [160, 520]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CLAUSEAUDIT_API_URL || 'http://127.0.0.1:8010' }}/v1/webhooks/vendor-reply",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "X-API-Token", "value": "={{ $env.CLAUSEAUDIT_API_TOKEN || '' }}"}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run_id: $json.run_id, text: $json.text, use_llm: Boolean($json.use_llm), idempotency_key: $json.idempotency_key || ('n8n-reply-' + $json.run_id) }) }}"
       },
       "id": "classify-reply",
-      "name": "5. Classify Reply & Update Recovered Cash",
+      "name": "7. Classify Reply & Update CN Stage",
       "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4,
-      "position": [480, 460]
+      "typeVersion": 4.2,
+      "position": [420, 520]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {"value1": "={{ ($json.reply && $json.reply.class) || '' }}", "operation": "equal", "value2": "CN_ISSUED"}
+          ],
+          "boolean": [
+            {"value1": "={{ Boolean($json.recommended_next_event) }}", "value2": true},
+            {"value1": "={{ Boolean($('6. Inbound Vendor Reply Hook').item.json.cn_utilized_confirmed) }}", "value2": true}
+          ]
+        }
+      },
+      "id": "utilization-gate",
+      "name": "8. Optional CN Utilization Confirmed Gate",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [680, 520]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CLAUSEAUDIT_API_URL || 'http://127.0.0.1:8010' }}/v1/disputes/events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {"name": "X-API-Token", "value": "={{ $env.CLAUSEAUDIT_API_TOKEN || '' }}"}
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run_id: $('6. Inbound Vendor Reply Hook').item.json.run_id, event_type: $json.recommended_next_event.event_type, amount: $json.recommended_next_event.amount, reference_no: $json.recommended_next_event.reference_no, idempotency_key: $json.recommended_next_event.idempotency_key, note: 'Settled via n8n Inbound Hook' }) }}"
+      },
+      "id": "record-utilized-event",
+      "name": "9. Append Verified CN Utilization Event",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [960, 520]
     }
   ],
   "connections": {
-    "1. New Carrier/Vendor Invoice Trigger": {"main": [[{"node": "2. Compile Contract & Forensic Audit", "type": "main", "index": 0}]]},
-    "2. Compile Contract & Forensic Audit": {"main": [[{"node": "3. Overcharge Detected Gate", "type": "main", "index": 0}]]},
-    "4. Inbound Credit Note Reply Hook": {"main": [[{"node": "5. Classify Reply & Update Recovered Cash", "type": "main", "index": 0}]]}
+    "1. New Carrier/Vendor Invoice Trigger": {
+      "main": [[{"node": "2. Compile Rule IR & Audit Lines", "type": "main", "index": 0}]]
+    },
+    "2. Compile Rule IR & Audit Lines": {
+      "main": [[{"node": "3. Zero Ambiguity & Discrepancy Gate", "type": "main", "index": 0}]]
+    },
+    "3. Zero Ambiguity & Discrepancy Gate": {
+      "main": [
+        [{"node": "4a. Record Dispute Dispatch", "type": "main", "index": 0}],
+        [{"node": "4b. Pause for Human Partner Approval", "type": "main", "index": 0}]
+      ]
+    },
+    "4a. Record Dispute Dispatch": {
+      "main": [[{"node": "5a. Fetch 5-Sheet CA Excel Pack", "type": "main", "index": 0}]]
+    },
+    "6. Inbound Vendor Reply Hook": {
+      "main": [[{"node": "7. Classify Reply & Update CN Stage", "type": "main", "index": 0}]]
+    },
+    "7. Classify Reply & Update CN Stage": {
+      "main": [[{"node": "8. Optional CN Utilization Confirmed Gate", "type": "main", "index": 0}]]
+    },
+    "8. Optional CN Utilization Confirmed Gate": {
+      "main": [
+        [{"node": "9. Append Verified CN Utilization Event", "type": "main", "index": 0}],
+        []
+      ]
+    }
   },
   "active": false,
   "settings": {"executionOrder": "v1"}

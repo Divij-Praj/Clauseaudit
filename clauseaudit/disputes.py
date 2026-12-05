@@ -38,7 +38,8 @@ SETTLEMENT_REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9\-_/]{3,47}$")
 
 
 def _d(val: float | str | Decimal) -> Decimal:
-    return Decimal(str(val or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    cleaned = str(val if val is not None else 0).replace(",", "").strip() or "0"
+    return Decimal(cleaned).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 def validate_settlement_ref(ref: str) -> str:

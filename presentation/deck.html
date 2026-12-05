@@ -2,129 +2,295 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>ClauseAudit v2.1 — Hackathon Deck</title>
+<title>ClauseAudit — Editorial Pitch Deck</title>
 <style>
-  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: #142D1E; color: #142D1E; }
-  .wrap { max-width: 1220px; margin: 0 auto; padding: 32px 20px 64px; display: flex; flex-direction: column; gap: 36px; }
-  .slide { aspect-ratio: 16 / 9; border-radius: 12px; padding: 38px 44px; box-sizing: border-box; box-shadow: 0 20px 45px rgba(0,0,0,0.45); display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
-  .dark { background: #142D1E; color: #F5F8F6; border-top: 8px solid #398F4D; }
-  .light { background: #F5F8F6; color: #142D1E; border: 1px solid #D4E2D8; }
-  .eyebrow { font-family: Consolas, monospace; font-size: 12px; letter-spacing: 0.08em; color: #2E7B40; text-transform: uppercase; font-weight: 700; }
-  .dark .eyebrow { color: #56BA71; }
-  h1, h2 { font-family: Georgia, serif; margin: 6px 0 12px; font-weight: 500; line-height: 1.15; }
-  h1 { font-size: 34px; } h2 { font-size: 28px; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1.12fr; gap: 28px; align-items: start; flex: 1; margin-top: 10px; }
-  .card { background: #ffffff; border: 1px solid #D4E2D8; border-radius: 8px; padding: 14px 18px; margin-bottom: 14px; font-size: 14px; line-height: 1.45; }
-  .dark .card { background: #1D3A28; border-color: #2B5239; color: #EAF2EC; }
-  .danger { background: #fef2f2; border-color: #fecaca; color: #7f1d1d; }
-  .warn { background: #fffbeb; border-color: #fcd34d; color: #78350f; }
-  .shot { width: 100%; border-radius: 8px; border: 1px solid #D4E2D8; object-fit: cover; }
-  .flow { background: #142D1E; color: #fff; padding: 12px 18px; border-radius: 8px; font-size: 13px; margin: 10px 0 16px; }
-  .foot { font-size: 12px; color: #516E5B; display: flex; justify-content: space-between; }
-  .dark .foot { color: #fbbf24; }
-  @media print { .wrap { padding: 0; gap: 0; } .slide { page-break-after: always; border-radius: 0; } }
+  @page { size: 13.333in 7.5in; margin: 0; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; padding: 0; background: #102416; font-family: "Segoe UI", Arial, sans-serif; color: #EBF4EE; }
+  .deck { display: flex; flex-direction: column; align-items: center; gap: 24px; padding: 20px; }
+  .slide {
+    width: 13.333in;
+    height: 7.5in;
+    background: #183320;
+    position: relative;
+    overflow: hidden;
+    padding: 0.44in 0.72in 0.36in;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .slide.cover { padding: 0; justify-content: flex-start; }
+  .eyebrow { font-family: Consolas, monospace; font-size: 14pt; font-weight: 700; color: #5B956A; letter-spacing: 0.06em; text-transform: uppercase; }
+  .headline { font-family: "Segoe UI", Arial, sans-serif; font-size: 27pt; font-weight: 800; color: #82C695; line-height: 1.12; margin: 6pt 0 8pt; letter-spacing: -0.01em; }
+  .bar { width: 1.15in; height: 4pt; background: #82C695; margin-bottom: 12pt; }
+  .card { background: #102416; border: 1.25pt solid #2D5238; border-radius: 8pt; padding: 14pt 16pt; overflow: hidden; }
+  .footer { display: flex; justify-content: space-between; align-items: center; font-size: 14pt; color: #5B956A; margin-top: auto; padding-top: 8pt; }
+  .footer .pg { font-family: Consolas, monospace; font-weight: 700; }
+  .mono { font-family: Consolas, monospace; }
+  table { width: 100%; border-collapse: collapse; font-size: 14pt; }
+  th { background: #2D5238; color: #82C695; text-align: left; padding: 7pt 10pt; font-weight: 700; }
+  td { background: #102416; color: #EBF4EE; padding: 7pt 10pt; border-bottom: 1pt solid #2D5238; }
+  th.num, td.num { text-align: right; font-family: Consolas, monospace; }
+  @media print {
+    body { background: #183320; }
+    .deck { padding: 0; gap: 0; display: block; }
+    .slide { page-break-after: always; break-after: page; margin: 0; }
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <section class="slide dark">
+<div class="deck">
+
+  <!-- SLIDE 1: COVER -->
+  <section class="slide cover">
+    <img src="assets/halftone_rupee_cover.png" style="width:13.333in;height:3.65in;object-fit:cover;display:block;" alt="Halftone Rupee Drift" />
+    <div style="padding:0.22in 0.78in 0.42in;flex:1;display:flex;flex-direction:column;justify-content:space-between;">
+      <div>
+        <div style="font-size:56pt;font-weight:800;color:#82C695;letter-spacing:-0.02em;line-height:1.02;">CLAUSEAUDIT</div>
+        <div style="font-size:21pt;font-weight:300;color:#61A674;letter-spacing:0.10em;margin-top:6pt;">THE AUTONOMOUS BILLING RECOVERY FIRM</div>
+        <div style="width:1.45in;height:5pt;background:#82C695;margin-top:16pt;"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;">
+        <div style="font-size:15pt;color:#EBF4EE;">Turning static vendor contracts into verified cash recovery</div>
+        <div class="mono" style="font-size:14pt;font-weight:700;color:#82C695;">Homingo Hackathon Edition 01 · A2 &amp; B1</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 2: THE SILENT BLEED -->
+  <section class="slide">
     <div>
-      <div class="eyebrow">ClauseAudit v2.1 · Forensic FinOps Engine</div>
-      <div class="grid2">
-        <div>
-          <h1>Compile Contracts into Rule IR Once. Audit Invoices Deterministically.</h1>
-          <p style="color:#cbd5e1;font-size:15px;line-height:1.5;">Automated B2B freight and procurement billing audits anchored in schema-validated intermediate rules, Indian GST Sec. 14 logic, and 12-stage recovery tracking.</p>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px;">
-            <div class="card"><div class="eyebrow">Zero eval/exec</div><strong style="font-size:22px;font-family:Georgia">Rule IR 2.1</strong><div>Schema-validated declarative rules</div></div>
-            <div class="card"><div class="eyebrow">Synthetic Speed</div><strong style="font-size:22px;font-family:Georgia">~79 ms / 1.2k</strong><div>₹7,697.66 discrepancy caught</div></div>
+      <div class="eyebrow">01 · THE SILENT BLEED</div>
+      <div class="headline" style="font-size:30pt;">UNAUDITED CARRIER INVOICES QUIETLY DRAIN MARGIN.</div>
+      <div class="bar"></div>
+      <div style="display:grid;grid-template-columns:4.55in 1fr;gap:0.32in;margin-top:6pt;">
+        <div class="card" style="display:flex;flex-direction:column;justify-content:center;padding:24pt;height:4.42in;">
+          <div class="mono" style="font-size:84pt;font-weight:700;color:#82C695;line-height:1.0;">2–3%</div>
+          <div style="font-size:19pt;color:#EBF4EE;line-height:1.35;margin-top:16pt;">of every 3PL freight bill drifts from contracted rates.</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.22in;">
+          <div class="card" style="height:2.10in;">
+            <div style="width:0.45in;height:4pt;background:#82C695;margin-bottom:10pt;"></div>
+            <div style="font-size:17pt;font-weight:700;color:#82C695;">Inflated Weight Math</div>
+            <div style="font-size:15pt;color:#EBF4EE;margin-top:8pt;line-height:1.35;">Divisor billed 4,000 vs 5,000.</div>
+          </div>
+          <div class="card" style="height:2.10in;">
+            <div style="width:0.45in;height:4pt;background:#E06C65;margin-bottom:10pt;"></div>
+            <div style="font-size:17pt;font-weight:700;color:#82C695;">Bogus Metro ODA Fees</div>
+            <div style="font-size:15pt;color:#EBF4EE;margin-top:8pt;line-height:1.35;">Remote fees on metro pincodes.</div>
+          </div>
+          <div class="card" style="height:2.10in;">
+            <div style="width:0.45in;height:4pt;background:#82C695;margin-bottom:10pt;"></div>
+            <div style="font-size:17pt;font-weight:700;color:#82C695;">Uncapped Fuel Surcharges</div>
+            <div style="font-size:15pt;color:#EBF4EE;margin-top:8pt;line-height:1.35;">Hikes billed past contract caps.</div>
+          </div>
+          <div class="card" style="height:2.10in;">
+            <div style="width:0.45in;height:4pt;background:#E06C65;margin-bottom:10pt;"></div>
+            <div style="font-size:17pt;font-weight:700;color:#82C695;">Wrong GST Classification</div>
+            <div style="font-size:15pt;color:#EBF4EE;margin-top:8pt;line-height:1.35;">Courier 18% vs GTA 5% errors.</div>
           </div>
         </div>
-        <div>
-          <img class="shot" src="screenshots/01_overview.png" alt="ClauseAudit Overview" />
-          <div class="card" style="margin-top:12px;">
-            <strong>Why Judges Trust This Architecture</strong><br/>
-            • Missing annexures or OCR defects pause in PENDING_APPROVAL<br/>
-            • Commercial pricing separated from statutory CBIC GST<br/>
-            • Credit Note Issued separated from Cash Realized Benefit
+      </div>
+    </div>
+    <div class="footer"><span>ClauseAudit · Homingo Hackathon Edition 01 (Synthetic Benchmarks Only)</span><span class="pg">02 / 07</span></div>
+  </section>
+
+  <!-- SLIDE 3: WHY SELLING AI TOOLS FAILS -->
+  <section class="slide">
+    <div>
+      <div class="eyebrow">02 · A2 &amp; B1 THESIS — REPLACE THE FUNCTION</div>
+      <div class="headline" style="font-size:24pt;">COMPANIES DON'T NEED ANOTHER CHATBOT. THEY NEED THE AUDIT FUNCTION DONE.</div>
+      <div class="bar"></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.26in;margin-top:8pt;">
+        <div class="card" style="height:3.52in;padding-top:16pt;">
+          <div style="width:0.55in;height:4pt;background:#E06C65;margin-bottom:10pt;"></div>
+          <div class="mono" style="font-size:14pt;font-weight:700;color:#E06C65;">FAIL 01</div>
+          <div style="font-size:20pt;font-weight:700;color:#EBF4EE;margin:12pt 0 12pt;">Guesses Missing Rates</div>
+          <div style="font-size:15pt;color:#5B956A;line-height:1.4;">Invents terms instead of pausing on gaps.</div>
+        </div>
+        <div class="card" style="height:3.52in;padding-top:16pt;">
+          <div style="width:0.55in;height:4pt;background:#E06C65;margin-bottom:10pt;"></div>
+          <div class="mono" style="font-size:14pt;font-weight:700;color:#E06C65;">FAIL 02</div>
+          <div style="font-size:20pt;font-weight:700;color:#EBF4EE;margin:12pt 0 12pt;">Mixes Commercial &amp; Tax</div>
+          <div style="font-size:15pt;color:#5B956A;line-height:1.4;">Confuses vendor drift with Indian GST law.</div>
+        </div>
+        <div class="card" style="height:3.52in;padding-top:16pt;">
+          <div style="width:0.55in;height:4pt;background:#E06C65;margin-bottom:10pt;"></div>
+          <div class="mono" style="font-size:14pt;font-weight:700;color:#E06C65;">FAIL 03</div>
+          <div style="font-size:20pt;font-weight:700;color:#EBF4EE;margin:12pt 0 12pt;">Exposed to PDF Traps</div>
+          <div style="font-size:15pt;color:#5B956A;line-height:1.4;">Vendor PDF prompt injections hijack audit math.</div>
+        </div>
+      </div>
+      <div class="card" style="border-color:#82C695;margin-top:0.22in;padding:12pt 18pt;">
+        <span style="font-size:15pt;font-weight:700;color:#82C695;">ClauseAudit owns end-to-end recovery — humans handle only judgment calls.</span>
+      </div>
+    </div>
+    <div class="footer"><span>ClauseAudit · Homingo Hackathon Edition 01 (Synthetic Benchmarks Only)</span><span class="pg">03 / 07</span></div>
+  </section>
+
+  <!-- SLIDE 4: THE WHOLE FUNCTION -->
+  <section class="slide">
+    <div>
+      <div class="eyebrow">03 · THE WHOLE FUNCTION</div>
+      <div class="headline" style="font-size:32pt;">CONTRACT IN. VERIFIED CASH BACK.</div>
+      <div class="bar"></div>
+      <div style="font-size:17pt;font-weight:300;color:#EBF4EE;margin-bottom:22pt;">Signed contracts become locked rules once — then exact rupee recovery runs end-to-end.</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10pt;">
+        <div class="card" style="border-color:#82C695;width:2.66in;height:3.35in;">
+          <div class="mono" style="display:inline-block;background:#82C695;color:#102416;font-weight:700;font-size:15pt;padding:4pt 12pt;border-radius:4pt;">01</div>
+          <div style="font-size:18pt;font-weight:700;color:#82C695;margin-top:14pt;line-height:1.2;">Compile Contract Once</div>
+          <div style="font-size:15pt;color:#EBF4EE;margin-top:12pt;line-height:1.38;">Locked rules from signed PDFs.</div>
+        </div>
+        <div style="font-size:24pt;color:#61A674;font-weight:700;">→</div>
+        <div class="card" style="border-color:#E5B55C;width:2.66in;height:3.35in;">
+          <div class="mono" style="display:inline-block;background:#E5B55C;color:#102416;font-weight:700;font-size:15pt;padding:4pt 12pt;border-radius:4pt;">02</div>
+          <div style="font-size:18pt;font-weight:700;color:#E5B55C;margin-top:14pt;line-height:1.2;">Human Gate on Ambiguity</div>
+          <div style="font-size:15pt;color:#EBF4EE;margin-top:12pt;line-height:1.38;">Pauses on missing clauses.</div>
+        </div>
+        <div style="font-size:24pt;color:#61A674;font-weight:700;">→</div>
+        <div class="card" style="border-color:#82C695;width:2.66in;height:3.35in;">
+          <div class="mono" style="display:inline-block;background:#82C695;color:#102416;font-weight:700;font-size:15pt;padding:4pt 12pt;border-radius:4pt;">03</div>
+          <div style="font-size:18pt;font-weight:700;color:#82C695;margin-top:14pt;line-height:1.2;">Exact Rupee Audit</div>
+          <div style="font-size:15pt;color:#EBF4EE;margin-top:12pt;line-height:1.38;">~95ms/1k · 0 row AI calls.</div>
+        </div>
+        <div style="font-size:24pt;color:#61A674;font-weight:700;">→</div>
+        <div class="card" style="border-color:#82C695;width:2.66in;height:3.35in;">
+          <div class="mono" style="display:inline-block;background:#82C695;color:#102416;font-weight:700;font-size:15pt;padding:4pt 12pt;border-radius:4pt;">04</div>
+          <div style="font-size:18pt;font-weight:700;color:#82C695;margin-top:14pt;line-height:1.2;">Dispute → Cash Realized</div>
+          <div style="font-size:15pt;color:#EBF4EE;margin-top:12pt;line-height:1.38;">Separates paper CNs from cash.</div>
+        </div>
+      </div>
+    </div>
+    <div class="footer"><span>ClauseAudit · Homingo Hackathon Edition 01 (Synthetic Benchmarks Only)</span><span class="pg">04 / 07</span></div>
+  </section>
+
+  <!-- SLIDE 5: PROOF: FORENSIC CATCH -->
+  <section class="slide">
+    <div>
+      <div class="eyebrow">04 · FORENSIC PROOF (SYNTHETIC FREIGHT PACK)</div>
+      <div class="headline" style="font-size:26pt;">₹7,697.66 CAUGHT ACROSS 1,206 SHIPMENTS IN ~95ms.</div>
+      <div class="bar"></div>
+      <div style="display:grid;grid-template-columns:4.35in 1fr;gap:0.25in;align-items:stretch;">
+        <div style="display:flex;flex-direction:column;gap:0.18in;">
+          <div class="card" style="flex:1;">
+            <div style="font-size:16pt;font-weight:700;color:#82C695;">Exact Rupee Math</div>
+            <div style="font-size:14pt;color:#EBF4EE;margin-top:5pt;line-height:1.35;">₹260,055.93 audited · 114 breaches · 0 AI calls.</div>
+          </div>
+          <div class="card" style="flex:1;">
+            <div style="font-size:16pt;font-weight:700;color:#82C695;">Verbatim Clause Proof</div>
+            <div style="font-size:14pt;color:#EBF4EE;margin-top:5pt;line-height:1.35;">Cites Clause 5.3, Page 2 verbatim.</div>
+          </div>
+          <div class="card" style="flex:1;">
+            <div style="font-size:16pt;font-weight:700;color:#82C695;">Commercial vs GST Split</div>
+            <div style="font-size:14pt;color:#EBF4EE;margin-top:5pt;line-height:1.35;">Carrier drift ₹150.00 vs GST ₹7.50.</div>
+          </div>
+        </div>
+        <div class="card" style="border-color:#82C695;display:flex;flex-direction:column;justify-content:space-between;">
+          <div class="mono" style="font-size:14pt;font-weight:700;color:#82C695;margin-bottom:8pt;">LIVE EVIDENCE PANEL · BOGUS METRO ODA (SH700013)</div>
+          <div style="flex:1;display:grid;grid-template-columns:1.45fr 1fr;gap:14pt;align-items:center;">
+            <img src="assets/crop_findings_sh700013.png" style="width:100%;max-height:3.90in;object-fit:contain;border-radius:6pt;border:1pt solid #2D5238;" alt="Findings Evidence Card" />
+            <div style="display:flex;flex-direction:column;gap:12pt;">
+              <div style="background:#183320;border:1.25pt solid #E06C65;border-radius:6pt;padding:10pt 12pt;">
+                <div class="mono" style="font-size:15pt;font-weight:700;color:#E06C65;">₹388.25 vs ₹230.75</div>
+                <div style="font-size:14pt;color:#EBF4EE;margin-top:3pt;">Billed vs expected</div>
+              </div>
+              <div style="background:#183320;border:1.25pt solid #82C695;border-radius:6pt;padding:10pt 12pt;">
+                <div class="mono" style="font-size:15pt;font-weight:700;color:#82C695;">₹150.00 + ₹7.50 GST</div>
+                <div style="font-size:14pt;color:#EBF4EE;margin-top:3pt;">Drift vs tax split</div>
+              </div>
+              <div style="background:#183320;border:1.25pt solid #82C695;border-radius:6pt;padding:10pt 12pt;">
+                <div class="mono" style="font-size:15pt;font-weight:700;color:#82C695;">Clause 5.3 · Page 2</div>
+                <div style="font-size:14pt;color:#EBF4EE;margin-top:3pt;">Verbatim contract quote</div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </div>
-    <div class="foot"><span>Disclosure: Synthetic & adversarial evaluation suites only (0 real customer pilot invoices yet).</span><span>Slide 1 / 5</span></div>
+    <div class="footer"><span>ClauseAudit · Homingo Hackathon Edition 01 (Synthetic Benchmarks Only)</span><span class="pg">05 / 07</span></div>
   </section>
 
-  <section class="slide light">
+  <!-- SLIDE 6: PROOF: SAFE JUDGMENT & REALIZED CASH -->
+  <section class="slide">
     <div>
-      <div class="eyebrow">01 · Problem & Failure Modes</div>
-      <h2>Why Unchecked AI Contract Audits Create Financial Liability</h2>
-      <div class="grid2">
-        <div>
-          <div class="card"><strong>Silent Billing Leakage in 3PL & Supply Chains</strong><br/>• Volumetric divisor drift (4000 vs contracted 5000)<br/>• Bogus ODA fees on exempt metro pincodes<br/>• Uncapped fuel surcharges, RTO/COD leakage & duplicate AWBs<br/>• Courier (SAC 996812 18%) vs GTA (SAC 996511 5%/RCM) mismatch</div>
-          <div class="card danger"><strong>Why Naive LLM Auditing Breaks</strong><br/>• Missing rates & annexures get fabricated instead of None<br/>• Equal-precedence conflicts guessed silently<br/>• Prompt injections inside vendor PDFs can hijack LLM code<br/>• India Post pincodes mistaken for statutory ODA proof</div>
+      <div class="eyebrow">05 · SAFE JUDGMENT &amp; REALIZED CASH</div>
+      <div class="headline" style="font-size:27pt;">KNOWS WHEN TO STOP. NEVER COUNTS PAPER AS CASH.</div>
+      <div class="bar"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.30in;">
+        <div class="card" style="border-color:#E5B55C;height:4.60in;display:flex;flex-direction:column;justify-content:space-between;">
+          <div class="mono" style="font-size:15pt;font-weight:700;color:#E5B55C;">PAUSES ON MISSING ANNEXURES &amp; OCR ERRORS</div>
+          <div style="display:flex;flex-direction:column;gap:10pt;margin:6pt 0;">
+            <img src="assets/crop_rulebook_ok.png" style="width:100%;max-height:1.10in;object-fit:contain;object-position:left;border-radius:5pt;" alt="10/10 Checks" />
+            <img src="assets/crop_rulebook_pending.png" style="width:100%;max-height:1.95in;object-fit:contain;object-position:left;border-radius:5pt;" alt="Pending Gate" />
+          </div>
+          <div style="font-size:14pt;color:#EBF4EE;">10/10 sanity checks · stops cleanly on gaps instead of guessing.</div>
         </div>
-        <div>
-          <img class="shot" src="screenshots/04_findings.png" alt="Findings & Evidence Workbench" />
-          <div class="card" style="margin-top:12px;"><strong>Forensic Evidence Workbench:</strong> Commercial Error vs Statutory GST Tax Mismatch + Clause/Page quote + <code>UNABLE_TO_ESTABLISH</code> abstention on indeterminate rules.</div>
+        <div class="card" style="border-color:#82C695;height:4.60in;display:flex;flex-direction:column;justify-content:space-between;">
+          <div class="mono" style="font-size:15pt;font-weight:700;color:#82C695;">CREDIT NOTE ISSUED ≠ CASH REALIZED</div>
+          <img src="assets/crop_recovery_bar.png" style="width:100%;max-height:2.95in;object-fit:contain;border-radius:6pt;margin:6pt 0;" alt="Recovery Ledger Bar" />
+          <div class="mono" style="font-size:15pt;font-weight:700;color:#82C695;line-height:1.35;">₹3,000 CN Issued ≠ ₹1,500 Realized Benefit → ₹300 Fee Earned (20%)</div>
         </div>
       </div>
     </div>
-    <div class="foot"><span>ClauseAudit v2.1 FinOps Desk</span><span>Slide 2 / 5</span></div>
+    <div class="footer"><span>ClauseAudit · Homingo Hackathon Edition 01 (Synthetic Benchmarks Only)</span><span class="pg">06 / 07</span></div>
   </section>
 
-  <section class="slide light">
+  <!-- SLIDE 7: HONEST EVALUATION & PILOT ROADMAP -->
+  <section class="slide">
     <div>
-      <div class="eyebrow">02 · Core Architecture & Safety Gates</div>
-      <h2>Schema-Validated Rule IR + CGST Section 14 Tax Isolation</h2>
-      <div class="flow"><strong>1. PDF Intake + Injection Scan</strong> → <strong>2. Rule IR Schema</strong> → <strong>3. Human Ambiguity Gate</strong> → <strong>4. Zero-exec() Decimal Auditor</strong> → <strong>5. Sec. 14 GST + Recovery Ledger</strong></div>
-      <div class="grid2" style="grid-template-columns:1.25fr 1fr;">
-        <img class="shot" src="screenshots/05_rulebook.png" alt="Compiled Rulebook & Invariants" />
-        <div>
-          <div class="card"><strong>Indian GST & Sec. 14 Time-of-Supply</strong><br/>• SAC 996511 separates FCM w/o ITC (5%), FCM w/ ITC (18%) & RCM (0%)<br/>• SAC 996812 courier enforces mandatory 18% override<br/>• Sept 22, 2025 transition requires 2-of-3 dates or cleanly abstains</div>
-          <div class="card" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46;"><strong>Pre-Execution Invariant Gate (10/10)</strong><br/>Monotonic zones, bounded caps, zero <code>exec()</code>, strict approval states, non-binding postal discovery tagging.</div>
-        </div>
+      <div class="eyebrow">06 · HONEST EVALUATION &amp; PILOT ROADMAP</div>
+      <div class="headline" style="font-size:27pt;">TESTED TO BREAK — HONEST ABOUT WHAT'S NEXT.</div>
+      <div class="bar"></div>
+      <table>
+        <thead>
+          <tr>
+            <th>Evaluation Pack (Synthetic / Adversarial)</th>
+            <th class="num">Rows</th>
+            <th>Precision / False Alarms</th>
+            <th>Key Verified Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Freight Baseline Pack</strong></td>
+            <td class="num">1,206</td>
+            <td class="mono">100% · 0 False Alarms</td>
+            <td>10/10 checks · ₹7,697.66 caught</td>
+          </tr>
+          <tr>
+            <td><strong>Supply PO Expansion</strong></td>
+            <td class="num">300</td>
+            <td class="mono">100% · 0 False Alarms</td>
+            <td>9/9 checks · ₹6,048.95 caught</td>
+          </tr>
+          <tr>
+            <td><strong>10-Month Held-Out Seeds</strong></td>
+            <td class="num">10,050</td>
+            <td class="mono">100% · 0 False Alarms</td>
+            <td>95.0ms per 1k rows avg</td>
+          </tr>
+          <tr>
+            <td><strong>Paraphrase &amp; GST Transition</strong></td>
+            <td class="num">250</td>
+            <td class="mono">100% · 10 Abstained</td>
+            <td>Amendment override + date-boundary pause</td>
+          </tr>
+          <tr>
+            <td><strong>Adversarial Stress Suite</strong></td>
+            <td class="num">40</td>
+            <td class="mono">100% · 10 Abstained</td>
+            <td>PDF prompt injection &amp; OCR 5O.00 blocked</td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="background:#2D2614;border:1.5pt solid #E5B55C;border-radius:8pt;padding:10pt 16pt;margin-top:12pt;">
+        <span class="mono" style="font-size:14pt;font-weight:700;color:#E5B55C;">REAL-WORLD PILOT: 0 LIVE INVOICES EVALUATED YET · 11,846 TOTAL SYNTHETIC &amp; ADVERSARIAL ROWS</span>
       </div>
+      <div style="font-size:17pt;font-weight:700;color:#82C695;margin-top:12pt;">Next step: 3-month shadowed pilot with Indian D2C finance teams &amp; CA sign-off.</div>
     </div>
-    <div class="foot"><span>ClauseAudit v2.1 FinOps Desk</span><span>Slide 3 / 5</span></div>
+    <div class="footer"><span>ClauseAudit · Homingo Hackathon Edition 01 (Synthetic Benchmarks Only)</span><span class="pg">07 / 07</span></div>
   </section>
 
-  <section class="slide light">
-    <div>
-      <div class="eyebrow">03 · Recovery Lifecycle & Security Posture</div>
-      <h2>12-Stage Append-Only Recovery Ledger & Multi-Tenant Security</h2>
-      <div class="grid2" style="grid-template-columns:1.25fr 1fr;">
-        <div>
-          <img class="shot" src="screenshots/06_recovery.png" alt="12-Stage Recovery Ledger" />
-          <div class="card" style="margin-top:10px;"><strong>Paper CN ≠ Cash Benefit:</strong> Partial CNs, idempotent settlement refs, balance caps, reversals, and realized-only contingency fees enforced in SQLite.</div>
-        </div>
-        <div class="card" style="background:#0f172a;color:#e2e8f0;height:100%;">
-          <strong style="color:#34d399;font-size:16px;">Verified Hardened Controls</strong><br/><br/>
-          • <strong>Auth & Tenant Isolation:</strong> Optional bearer/API token + per-tenant HTTP 403 boundary.<br/><br/>
-          • <strong>WAL + BEGIN IMMEDIATE:</strong> Atomic <code>UNIQUE(client_id, idempotency_key)</code> upload safety.<br/><br/>
-          • <strong>SSRF Webhooks:</strong> HTTPS public hosts only; loopback/RFC1918/metadata blocked.<br/><br/>
-          • <strong>Input Bounds:</strong> 10 MB / 50 PDF pages / 25k CSV rows / formula-escaped <code>.xlsx</code>.<br/><br/>
-          • <strong>MCP Guard:</strong> <code>ALLOWED_PACKS</code> + realpath traversal check.
-        </div>
-      </div>
-    </div>
-    <div class="foot"><span>ClauseAudit v2.1 FinOps Desk</span><span>Slide 4 / 5</span></div>
-  </section>
-
-  <section class="slide light">
-    <div>
-      <div class="eyebrow">04 · Honest Benchmarks & Pilot Next Step</div>
-      <h2>Transparent Multi-Tier Evaluation & Design-Partner Readiness</h2>
-      <div class="grid2" style="grid-template-columns:1.35fr 1fr;">
-        <img class="shot" src="screenshots/07_reports.png" alt="Benchmark Disclosure" />
-        <div>
-          <div class="card"><strong>5 Transparent Evaluation Suites</strong><br/>• freight_pack: 1,206 rows · 100% Prec/Rec · 0 FP<br/>• supply_pack: 300 rows · 100% Prec/Rec · 0 FP<br/>• heldout_10_months: 10,050 rows · ~71 ms/1k<br/>• scripted_paraphrases: 250 rows · 10 Sec.14 abstains<br/>• adversarial_edge: 40 rows · Inj/OCR blocked</div>
-          <div class="card warn"><strong>Real Pilot: 0 Invoices Evaluated</strong><br/>All accuracy metrics today come from synthetic & adversarial suites. Live bi-directional Tally/SAP ERP sync is NOT wired yet.</div>
-        </div>
-      </div>
-      <div class="flow" style="border:1px solid #059669;margin-top:8px;"><strong style="color:#34d399;">Next Step: 3-Month Shadowed Pilot</strong> — Evaluate messy scanned vendor PDFs & live monthly invoices with 1–3 D2C/3PL finance teams and client CAs.</div>
-    </div>
-    <div class="foot"><span>ClauseAudit v2.1 FinOps Desk</span><span>Slide 5 / 5</span></div>
-  </section>
 </div>
 </body>
 </html>

@@ -105,13 +105,16 @@ def validate_webhook_url(url: str) -> str:
     host = (parsed.hostname or "").strip().lower()
     if not host or host in {"localhost", "metadata.google.internal"} or host.endswith(".local"):
         raise HTTPException(status_code=400, detail="Webhook target host is blocked by SSRF policy.")
-    # Raw IP literal check
+    # Raw IP literal check (skip directly to DNS resolution when host is a domain name)
+    ip_literal = None
     try:
-        if _is_forbidden_ip(host):
+        ip_literal = ipaddress.ip_address(host.strip("[]"))
+    except ValueError:
+        ip_literal = None
+    if ip_literal is not None:
+        if _is_forbidden_ip(str(ip_literal)):
             raise HTTPException(status_code=400, detail="Webhook IP address is blocked by SSRF policy.")
         return u
-    except ValueError:
-        pass
     try:
         infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), proto=socket.IPPROTO_TCP)
     except socket.gaierror as exc:

@@ -15,7 +15,8 @@ def _now() -> str:
 
 
 def _d(v: float | str | Decimal | None) -> Decimal:
-    return Decimal(str(v or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    cleaned = str(v if v is not None else 0).replace(",", "").strip() or "0"
+    return Decimal(cleaned).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 DEFAULT_CLIENTS = [

@@ -50,11 +50,12 @@ def investigate_finding(
     steps: list[dict] = []
     citations: list[dict] = []
     olostep_calls = 0
+    olostep_status = "NOT_CONFIGURED"
     llm_calls = 0
     inv_date = finding.get("line_date") or None
 
     def run_tool(name: str, args: dict):
-        nonlocal olostep_calls
+        nonlocal olostep_calls, olostep_status
         if name == "verify_contract_clause":
             return {
                 "clause_id": finding.get("clause_id"),
@@ -68,6 +69,7 @@ def investigate_finding(
         if name == "lookup_external_evidence":
             res = verify_external_rule(args.get("query", ""), olostep_key=olostep_key, invoice_date=inv_date)
             citations.extend(res.get("citations", []))
+            olostep_status = res.get("olostep_status", olostep_status)
             if res.get("used_olostep"):
                 olostep_calls += 1
             return res
@@ -118,7 +120,7 @@ def investigate_finding(
                         "mode": f"llm:{model}",
                         "steps": steps,
                         "citations": citations[:3],
-                    }, {"olostep_calls": olostep_calls, "llm_calls": llm_calls}
+                    }, {"olostep_calls": olostep_calls, "olostep_status": olostep_status, "llm_calls": llm_calls}
                 if not tool_results:
                     break
                 msgs.append({"role": "user", "content": tool_results})
@@ -161,4 +163,4 @@ def investigate_finding(
         "mode": "deterministic_tools",
         "steps": steps,
         "citations": citations[:3],
-    }, {"olostep_calls": olostep_calls, "llm_calls": llm_calls}
+    }, {"olostep_calls": olostep_calls, "olostep_status": olostep_status, "llm_calls": llm_calls}

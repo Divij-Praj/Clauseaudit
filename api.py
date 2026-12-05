@@ -1,4 +1,6 @@
 """ClauseAudit FastAPI service: Rule-IR auditing, tenant/auth boundaries, SSRF guards & 12-stage recovery API."""
+import hashlib
+import hmac
 import json
 import os
 from typing import Optional
@@ -88,6 +90,7 @@ class VendorReplyWebhook(BaseModel):
     run_id: str
     text: str = Field(min_length=1, max_length=4000)
     use_llm: bool = False
+    idempotency_key: Optional[str] = Field(default=None, max_length=96)
 
 
 class RecoveryEventRequest(BaseModel):
@@ -373,12 +376,34 @@ def dispatch_dispute(
     assert_run_tenant_access(run, caller)
     dp = run["dispute_pack"]
     status = f"Submitted ({req.channel})"
+    signed = False
     if req.webhook_url.strip():
         safe_url = validate_webhook_url(req.webhook_url.strip())
+        payload_obj = {
+            "event": "clauseaudit.dispute_filed",
+            "run_id": req.run_id,
+            "client_id": run["client"]["client_id"],
+            "dispute_id": dp["dispute_id"],
+            "recovery_stage": dp.get("recovery_stage", "CLAIM_VALIDATED"),
+            "export_path": f"/v1/runs/{req.run_id}/export.xlsx",
+            "dispute": dp,
+        }
+        body_bytes = json.dumps(payload_obj, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        headers = {
+            "Content-Type": "application/json",
+            "X-ClauseAudit-Event": "clauseaudit.dispute_filed",
+            "X-ClauseAudit-Run-Id": req.run_id,
+        }
+        secret = os.environ.get("CLAUSEAUDIT_WEBHOOK_SECRET", "").strip()
+        if secret:
+            sig = hmac.new(secret.encode("utf-8"), body_bytes, hashlib.sha256).hexdigest()
+            headers["X-ClauseAudit-Signature"] = f"sha256={sig}"
+            signed = True
         try:
             r = httpx.post(
                 safe_url,
-                json={"event": "clauseaudit.dispute_filed", "dispute": dp},
+                content=body_bytes,
+                headers=headers,
                 timeout=6.0,
                 follow_redirects=False,
             )
@@ -386,7 +411,7 @@ def dispatch_dispute(
         except Exception as e:
             status = f"WEBHOOK_ERROR ({type(e).__name__})"
     store.update_dispute_state(req.run_id, dispatch_status=status)
-    return {"ok": True, "dispatch_status": status}
+    return {"ok": True, "dispatch_status": status, "signed": signed}
 
 
 @app.post("/v1/webhooks/vendor-reply")
@@ -407,7 +432,17 @@ def webhook_vendor_reply(
     reply = read_dispute_reply(req.text, use_llm=req.use_llm, api_key=x_anthropic_key)
     reply["text"] = req.text
     updated = store.update_dispute_state(req.run_id, reply_obj=reply)
-    return {"ok": True, "reply": reply, "economics": updated["economics"] if updated else None}
+    econ = updated["economics"] if updated else None
+    recommended_next = None
+    if reply.get("class") == "CN_ISSUED" and reply.get("cn_no") and float(reply.get("recovered_amount") or 0.0) > 0.0:
+        recommended_next = {
+            "event_type": "CN_UTILIZED",
+            "reference_no": reply["cn_no"],
+            "amount": float(reply["recovered_amount"]),
+            "idempotency_key": req.idempotency_key or f"n8n-{req.run_id}-{reply['cn_no']}",
+            "endpoint": "/v1/disputes/events",
+        }
+    return {"ok": True, "reply": reply, "economics": econ, "recommended_next_event": recommended_next}
 
 
 @app.post("/v1/disputes/events")

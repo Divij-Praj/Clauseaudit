@@ -2,7 +2,14 @@
 import hashlib
 import os
 import re
+import threading
+import time
 from datetime import datetime, timezone
+
+_CACHE_LOCK = threading.RLock()
+_OLOSTEP_CACHE: dict[tuple[str, str], tuple[float, list[dict]]] = {}
+_OLOSTEP_TTL_SECONDS = 900.0
+ALLOWED_OL_DOMAINS = ["cbic-gst.gov.in", "pib.gov.in", "indiapost.gov.in", "ppac.gov.in"]
 
 REFERENCE_CACHE = [
     {
@@ -120,6 +127,17 @@ def _with_provenance(item: dict, source_label: str) -> dict:
     }
 
 
+def _domain_source_tier(url: str) -> tuple[str, str]:
+    u = (url or "").lower()
+    if "indiapost.gov.in" in u:
+        return "POSTAL_DISCOVERY_NON_BINDING", "India Post search snippet — non-binding without Contract Clause 5.3 exclusions."
+    if "cbic-gst.gov.in" in u or "pib.gov.in" in u:
+        return "STATUTORY_DISCOVERY", "Live CBIC/PIB discovery snippet — verify exact notification date & CGST Sec. 14 Time-of-Supply."
+    if "ppac.gov.in" in u:
+        return "INDEX_DISCOVERY", "Live PPAC index snippet — contractual caps still govern."
+    return "WEB_SEARCH_DISCOVERY", "Live web discovery snippet — partner must verify legal applicability."
+
+
 def verify_external_rule(
     query: str,
     olostep_key: str | None = None,
@@ -130,33 +148,58 @@ def verify_external_rule(
     api_key = olostep_key or os.environ.get("OLOSTEP_API_KEY", "")
     q = (query or "").strip()
     dt = (invoice_date or "").strip()[:10]
+    olostep_status = "NOT_CONFIGURED"
 
     if api_key and q:
+        cache_key = (q.lower(), dt)
+        with _CACHE_LOCK:
+            cached = _OLOSTEP_CACHE.get(cache_key)
+            if cached and (time.monotonic() - cached[0]) <= _OLOSTEP_TTL_SECONDS:
+                return {
+                    "determination": "VERIFIED_DISCOVERY",
+                    "citations": cached[1][:limit],
+                    "used_olostep": True,
+                    "olostep_status": "LIVE_CACHE_HIT",
+                }
         try:
             from olostep import Olostep
 
             client = Olostep(api_key=api_key)
             search = client.searches.create(
-                query=f"site:cbic-gst.gov.in OR site:indiapost.gov.in OR site:ppac.gov.in India {q}",
-                limit=max(1, min(limit, 3)),
+                query=f"India {q}",
+                limit=max(1, min(limit, 5)),
+                include_domains=ALLOWED_OL_DOMAINS,
                 scrape_options={"formats": ["markdown"], "timeout": 12, "remove_css_selectors": "default"},
             )
             cits = []
             for link in getattr(search, "links", []) or []:
-                md = (getattr(link, "markdown_content", None) or "").strip()
-                snippet = re.sub(r"\s+", " ", md)[:220] if md else (getattr(link, "title", "") or "External discovery result")
+                is_d = isinstance(link, dict)
+                md = ((link.get("markdown_content") if is_d else getattr(link, "markdown_content", None)) or "").strip()
+                desc = ((link.get("description") or link.get("snippet")) if is_d else getattr(link, "snippet", None)) or ""
+                title = (link.get("title") if is_d else getattr(link, "title", None)) or "External Search Discovery"
+                url = (link.get("url") if is_d else getattr(link, "url", None)) or "https://cbic-gst.gov.in/"
+                snippet = re.sub(r"\s+", " ", md or desc)[:240] or title
+                tier, note = _domain_source_tier(url)
                 cits.append(_with_provenance({
                     "doc_id": "OLOSTEP-DISCOVERY",
-                    "title": (getattr(link, "title", "") or "External Search Discovery")[:120],
-                    "url": getattr(link, "url", "https://cbic-gst.gov.in/"),
+                    "title": str(title)[:120],
+                    "url": str(url),
                     "snippet": snippet,
-                    "source_tier": "WEB_SEARCH_DISCOVERY",
-                    "authoritative_note": "Live search discovery snippet — partner must confirm legal applicability.",
+                    "source_tier": tier,
+                    "authoritative_note": note,
                 }, "olostep"))
             if cits:
-                return {"determination": "VERIFIED_DISCOVERY", "citations": cits, "used_olostep": True}
-        except Exception:
-            pass
+                with _CACHE_LOCK:
+                    _OLOSTEP_CACHE[cache_key] = (time.monotonic(), cits)
+                return {
+                    "determination": "VERIFIED_DISCOVERY",
+                    "citations": cits[:limit],
+                    "used_olostep": True,
+                    "olostep_status": "LIVE_SUCCESS",
+                }
+            olostep_status = "LIVE_EMPTY_FALLBACK"
+        except Exception as exc:
+            olostep_status = f"LIVE_ERROR_FALLBACK:{type(exc).__name__}"
 
     ql = q.lower()
     scored = []
@@ -178,6 +221,7 @@ def verify_external_rule(
             "determination": "UNABLE_TO_ESTABLISH",
             "citations": [],
             "used_olostep": False,
+            "olostep_status": olostep_status,
             "reason": f"No authoritative statutory/postal reference matched query '{q}' for date '{dt or 'unspecified'}'.",
         }
 
@@ -186,4 +230,5 @@ def verify_external_rule(
         "determination": "VERIFIED",
         "citations": [_with_provenance(it, "local_reference_cache") for it in chosen],
         "used_olostep": False,
+        "olostep_status": olostep_status,
     }

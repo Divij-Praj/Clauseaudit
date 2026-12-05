@@ -324,3 +324,114 @@ def test_chatgpt_critic_packet_and_bundle_builder(tmp_path):
     assert build_zip_bundle(zip_out, openapi_out)["files_count"] >= 20
     with zipfile.ZipFile(zip_out) as zf:
         assert "clauseaudit/clauseaudit/security.py" in set(zf.namelist())
+
+
+def test_olostep_live_dict_parsing_domain_tiers_and_ttl_cache(monkeypatch):
+    import sys
+    import types
+    import clauseaudit.cbic_verify as cv
+
+    cv._OLOSTEP_CACHE.clear()
+    calls = []
+
+    class _FakeSearches:
+        def create(self, query, **kwargs):
+            calls.append((query, kwargs))
+            return types.SimpleNamespace(links=[
+                {
+                    "url": "https://cbic-gst.gov.in/gst-goods-services-rates.html",
+                    "title": "CBIC GST Notification",
+                    "markdown_content": "56th GST Council GTA SAC 996511 18% with ITC from 2025-09-22.",
+                },
+                {
+                    "url": "https://www.indiapost.gov.in/VAS/Pages/findpincode.aspx",
+                    "title": "India Post Directory",
+                    "markdown_content": "Metro pincode 400001 delivery office Mumbai.",
+                },
+            ])
+
+    class _FakeOlostep:
+        def __init__(self, api_key):
+            self.api_key = api_key
+            self.searches = _FakeSearches()
+
+    fake_mod = types.SimpleNamespace(Olostep=_FakeOlostep)
+    monkeypatch.setitem(sys.modules, "olostep", fake_mod)
+
+    out1 = cv.verify_external_rule("GTA SAC 996511 18% GST", olostep_key="olo_test_123", limit=2, invoice_date="2026-11-10")
+    assert out1["used_olostep"] is True
+    assert out1["olostep_status"] == "LIVE_SUCCESS"
+    assert len(calls) == 1
+    assert calls[0][1]["include_domains"] == cv.ALLOWED_OL_DOMAINS
+    assert out1["citations"][0]["source_tier"] == "STATUTORY_DISCOVERY"
+    assert "18% with ITC" in out1["citations"][0]["snippet"]
+    assert out1["citations"][1]["source_tier"] == "POSTAL_DISCOVERY_NON_BINDING"
+
+    # Second identical query hits TTL cache without another Olostep credit call
+    out2 = cv.verify_external_rule("GTA SAC 996511 18% GST", olostep_key="olo_test_123", limit=2, invoice_date="2026-11-10")
+    assert out2["olostep_status"] == "LIVE_CACHE_HIT"
+    assert len(calls) == 1
+
+    # Simulated Olostep failure falls back gracefully with diagnostic telemetry
+    class _BrokenSearches:
+        def create(self, *a, **kw):
+            raise TimeoutError("olostep timeout")
+
+    monkeypatch.setattr(_FakeOlostep, "__init__", lambda self, api_key: setattr(self, "searches", _BrokenSearches()))
+    cv._OLOSTEP_CACHE.clear()
+    out3 = cv.verify_external_rule("SAC 996511 freight GST", olostep_key="olo_test_123", invoice_date="2026-11-10")
+    assert out3["used_olostep"] is False
+    assert out3["olostep_status"] == "LIVE_ERROR_FALLBACK:TimeoutError"
+    assert out3["citations"][0]["source"] == "local_reference_cache"
+
+
+def test_n8n_workflow_dag_signed_dispatch_and_reply_routing(tmp_path, monkeypatch):
+    import hashlib
+    import hmac
+    import json
+    import api as api_mod
+
+    wf_path = os.path.join(ROOT, "workflows", "clauseaudit_n8n.json")
+    wf = json.loads(open(wf_path, encoding="utf-8").read())
+    node_names = {n["name"] for n in wf["nodes"]}
+    assert wf["active"] is False
+    assert len(wf["nodes"]) == 10
+    assert "3. Zero Ambiguity & Discrepancy Gate" in wf["connections"]
+    for src, targets in wf["connections"].items():
+        assert src in node_names
+        for branch in targets.get("main", []):
+            for edge in branch:
+                assert edge["node"] in node_names
+
+    # Verify HMAC-SHA256 outbound webhook signature & reply recommended_next_event
+    monkeypatch.setattr(api_mod, "store", AuditStore(str(tmp_path / "n8n_test.db")))
+    monkeypatch.setenv("CLAUSEAUDIT_WEBHOOK_SECRET", "whsec_homingo_test")
+    client = TestClient(api_mod.app)
+    run = client.post("/v1/demo/audit", json={"pack": "freight_pack", "client_id": "vedic-naturals"}).json()
+
+    captured = {}
+    monkeypatch.setattr("clauseaudit.security.socket.getaddrinfo", lambda *a, **kw: [(2, 1, 6, "", ("93.184.216.34", 443))])
+
+    def _fake_post(url, content=None, headers=None, **kw):
+        captured["url"] = url
+        captured["content"] = content
+        captured["headers"] = headers
+        return type("Resp", (), {"status_code": 202})()
+
+    monkeypatch.setattr(api_mod.httpx, "post", _fake_post)
+    disp = client.post(
+        "/v1/disputes/dispatch",
+        json={"run_id": run["run_id"], "webhook_url": "https://n8n.example.org/webhook/test"},
+    ).json()
+    assert disp["signed"] is True and disp["dispatch_status"] == "WEBHOOK_SENT (202)"
+    expected_sig = "sha256=" + hmac.new(b"whsec_homingo_test", captured["content"], hashlib.sha256).hexdigest()
+    assert captured["headers"]["X-ClauseAudit-Signature"] == expected_sig
+    assert captured["headers"]["X-ClauseAudit-Event"] == "clauseaudit.dispute_filed"
+
+    rep = client.post(
+        "/v1/webhooks/vendor-reply",
+        json={"run_id": run["run_id"], "text": "Approved Credit Note CN-N8N-901 for Rs. 2,500."},
+    ).json()
+    assert rep["reply"]["cn_no"] == "CN-N8N-901"
+    assert rep["recommended_next_event"]["event_type"] == "CN_UTILIZED"
+    assert rep["recommended_next_event"]["amount"] == 2500.0

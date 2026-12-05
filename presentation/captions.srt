@@ -1,35 +1,151 @@
 1
-00:00:00,000 --> 00:00:06,000
-ClauseAudit compiles signed vendor contracts into schema-validated Rule IR once, then runs deterministic billing audits.
+00:00:00,250 --> 00:00:02,481
+Two to three percent of every Indian logistics
 
 2
-00:00:06,000 --> 00:00:14,000
-Synthetic Demo: ₹2,60,055.93 audited across 1,206 consignments · 114 flagged (₹7,697.66) · 0 abstentions
+00:00:02,352 --> 00:00:03,674
+bill disappears quietly.
 
 3
-00:00:14,000 --> 00:00:20,500
-In-app 9-step Guided Demo Mode — isolated strictly via DEMO MODE · SYNTHETIC DATA banner
+00:00:03,859 --> 00:00:05,295
+Inflated weight formulas.
 
 4
-00:00:20,500 --> 00:00:28,000
-Upload guardrails (10 MB, 50 PDF pages, 25k CSV rows), isolated demo reset & separated run history
+00:00:05,484 --> 00:00:07,067
+Bogus metro surcharges.
 
 5
-00:00:28,000 --> 00:00:38,500
-6 Rule IR nodes pass 10/10 verification invariants; missing annexures or OCR defects block in PENDING_APPROVAL
+00:00:07,257 --> 00:00:08,385
+Wrong GST.
 
 6
-00:00:38,500 --> 00:00:49,000
-Commercial drift split cleanly from CBIC GST Sec. 14 tax errors, pinned to verbatim Clause & Page quotes
+00:00:08,575 --> 00:00:11,488
+Finance teams don't catch it because nobody audits
 
 7
-00:00:49,000 --> 00:01:00,500
-12-Stage Ledger: CN_ISSUED (₹3,000) separated from CN_UTILIZED (₹1,500) — earned fee only on realized benefit
+00:00:11,359 --> 00:00:13,022
+twelve hundred shipments by hand.
 
 8
-00:01:00,500 --> 00:01:09,000
-5 transparent synthetic & adversarial suites (100% precision) + explicit disclosure: 0 real pilot invoices yet
+00:00:13,730 --> 00:00:15,984
+Most AI tools just throw invoices into a
 
 9
-00:01:09,000 --> 00:01:17,000
-Security-hardened and ready for a 3-month shadowed design-partner pilot with client CAs.
+00:00:15,855 --> 00:00:16,529
+chatbot.
+
+10
+00:00:16,714 --> 00:00:17,695
+That's dangerous.
+
+11
+00:00:17,885 --> 00:00:21,434
+Chatbots guess missing clauses, hallucinate math, and fall
+
+12
+00:00:21,305 --> 00:00:23,604
+for hidden PDF, prompt injections.
+
+13
+00:00:23,794 --> 00:00:26,104
+We built Clause Audit to replace the entire
+
+14
+00:00:25,975 --> 00:00:27,650
+billing recovery function instead.
+
+15
+00:00:28,390 --> 00:00:29,928
+Here is Clause Audit running live.
+
+16
+00:00:30,113 --> 00:00:32,730
+On a twelve-hundred-shipment freight dataset, it reads the
+
+17
+00:00:32,601 --> 00:00:34,832
+signed rate card once and compiles it into
+
+18
+00:00:34,704 --> 00:00:38,253
+locked, inspectable rules running ten automated sanity checks
+
+19
+00:00:38,124 --> 00:00:39,946
+before a single rupee is audited.
+
+20
+00:00:40,650 --> 00:00:42,824
+Every row runs on exact decimal math in
+
+21
+00:00:42,695 --> 00:00:45,654
+ninety-five milliseconds zero AI calls per row.
+
+22
+00:00:45,839 --> 00:00:47,979
+Click any flagged shipment, and you see the
+
+23
+00:00:47,850 --> 00:00:51,365
+exact billed amount, contracted rate, verbatim clause and
+
+24
+00:00:51,236 --> 00:00:54,172
+page quote, and commercial drift separated cleanly from
+
+25
+00:00:54,111 --> 00:00:55,410
+Indian GST law.
+
+26
+00:00:56,100 --> 00:00:58,217
+And when a contract is vague, missing an
+
+27
+00:00:58,089 --> 00:01:01,195
+annexure, or corrupted by bad scans, Clause Audit
+
+28
+00:01:01,066 --> 00:01:04,001
+refuses to guess it pauses for human sign-off.
+
+29
+00:01:04,730 --> 00:01:07,711
+Approved claims move into our recovery ledger drafting
+
+30
+00:01:07,582 --> 00:01:10,756
+English emails or Hindi WhatsApp notices, and separating
+
+31
+00:01:10,628 --> 00:01:13,256
+paper Credit Notes from actual cash realized so
+
+32
+00:01:13,128 --> 00:01:15,529
+recovery fees only count on real money back.
+
+33
+00:01:17,650 --> 00:01:20,779
+Across eleven thousand eight hundred synthetic and adversarial
+
+34
+00:01:20,650 --> 00:01:23,245
+test rows, Clause Audit hits one hundred percent
+
+35
+00:01:23,116 --> 00:01:26,142
+precision with zero false alarms with zero live
+
+36
+00:01:26,048 --> 00:01:28,972
+enterprise invoices audited yet, ready for our first
+
+37
+00:01:28,843 --> 00:01:30,426
+three-month D2C pilot.
+
+38
+00:01:30,611 --> 00:01:31,717
+This is Clause Audit.
