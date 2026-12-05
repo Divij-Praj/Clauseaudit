@@ -147,50 +147,50 @@ def build_pptx_and_html() -> dict:
 
     # Slide 1: Title & Core Thesis
     s1_shapes = "".join([
-        _sp_rect(2, "TopBar", 0.0, 0.0, 13.333, 0.14, fill_hex="059669", pad_l=0, pad_t=0),
-        _sp_rect(3, "Eyebrow", 0.65, 0.55, 5.8, 0.42, fill_hex="1E293B", line_hex="334155", paragraphs=[
-            ("CLAUSEAUDIT v2.1  ·  FORENSIC FINOPS ENGINE", 11, "34D399", True, "Consolas"),
+        _sp_rect(2, "TopBar", 0.0, 0.0, 13.333, 0.14, fill_hex="398F4D", pad_l=0, pad_t=0),
+        _sp_rect(3, "Eyebrow", 0.65, 0.55, 5.8, 0.42, fill_hex="1D3A28", line_hex="2B5239", paragraphs=[
+            ("CLAUSEAUDIT v2.1  ·  FORENSIC FINOPS ENGINE", 11, "56BA71", True, "Consolas"),
         ]),
         _sp_rect(4, "Title", 0.65, 1.15, 5.9, 1.85, paragraphs=[
             ("Compile Contracts into Rule IR Once. Audit Invoices Deterministically.", 30, "FFFFFF", True, "Georgia"),
             ("", 8, "FFFFFF", False, "Segoe UI"),
-            ("Automated B2B freight and procurement billing audits anchored in schema-validated intermediate rules, Indian GST Sec. 14 logic, and 12-stage recovery tracking.", 13, "CBD5E1", False, "Segoe UI"),
+            ("Automated B2B freight and procurement billing audits anchored in schema-validated intermediate rules, Indian GST Sec. 14 logic, and 12-stage recovery tracking.", 13, "D4E2D8", False, "Segoe UI"),
         ], pad_l=0, pad_t=0),
-        _sp_rect(5, "KpiCard1", 0.65, 3.35, 2.85, 1.25, fill_hex="1E293B", line_hex="334155", paragraphs=[
-            ("ZERO DYNAMIC EVAL/EXEC", 10, "94A3B8", True, "Consolas"),
-            ("Rule IR 2.1", 20, "34D399", True, "Georgia"),
-            ("Schema-validated declarative rules", 11, "E2E8F0", False, "Segoe UI"),
+        _sp_rect(5, "KpiCard1", 0.65, 3.35, 2.85, 1.25, fill_hex="1D3A28", line_hex="2B5239", paragraphs=[
+            ("ZERO DYNAMIC EVAL/EXEC", 10, "88A491", True, "Consolas"),
+            ("Rule IR 2.1", 20, "56BA71", True, "Georgia"),
+            ("Schema-validated declarative rules", 11, "EAF2EC", False, "Segoe UI"),
         ]),
-        _sp_rect(6, "KpiCard2", 3.7, 3.35, 2.85, 1.25, fill_hex="1E293B", line_hex="334155", paragraphs=[
-            ("DETERMINISTIC SYNTHETIC SPEED", 10, "94A3B8", True, "Consolas"),
+        _sp_rect(6, "KpiCard2", 3.7, 3.35, 2.85, 1.25, fill_hex="1D3A28", line_hex="2B5239", paragraphs=[
+            ("DETERMINISTIC SYNTHETIC SPEED", 10, "88A491", True, "Consolas"),
             ("~79 ms / 1.2k", 20, "FFFFFF", True, "Georgia"),
-            ("₹7,697.66 discrepancy caught", 11, "E2E8F0", False, "Segoe UI"),
+            ("₹7,697.66 discrepancy caught", 11, "EAF2EC", False, "Segoe UI"),
         ]),
         _sp_rect(7, "FooterNote", 0.65, 6.65, 12.0, 0.5, paragraphs=[
             ("Disclosure: Live product walkthrough uses synthetic & adversarial benchmarks (0 real customer pilot invoices evaluated yet).", 11, "FBBF24", False, "Segoe UI"),
         ], pad_l=0, pad_t=0),
         _pic_elem(8, "OverviewImg", "rId2", 6.85, 0.95, 5.85, 3.3),
-        _sp_rect(9, "CaptionRight", 6.85, 4.42, 5.85, 1.45, fill_hex="1E293B", line_hex="334155", paragraphs=[
-            ("Why Judges Trust This Architecture", 12, "34D399", True, "Segoe UI"),
-            ("• Missing annexures or OCR defects pause in PENDING_APPROVAL", 11, "E2E8F0", False, "Segoe UI"),
-            ("• Commercial pricing separated strictly from statutory CBIC GST", 11, "E2E8F0", False, "Segoe UI"),
-            ("• Credit Note Issued tracked separately from Cash Realized Benefit", 11, "E2E8F0", False, "Segoe UI"),
+        _sp_rect(9, "CaptionRight", 6.85, 4.42, 5.85, 1.45, fill_hex="1D3A28", line_hex="2B5239", paragraphs=[
+            ("Why Judges Trust This Architecture", 12, "56BA71", True, "Segoe UI"),
+            ("• Missing annexures or OCR defects pause in PENDING_APPROVAL", 11, "EAF2EC", False, "Segoe UI"),
+            ("• Commercial pricing separated strictly from statutory CBIC GST", 11, "EAF2EC", False, "Segoe UI"),
+            ("• Credit Note Issued tracked separately from Cash Realized Benefit", 11, "EAF2EC", False, "Segoe UI"),
         ]),
     ])
-    slides_data.append(("0F172A", s1_shapes, [("rId2", "01_overview.png")]))
+    slides_data.append(("142D1E", s1_shapes, [("rId2", "01_overview.png")]))
 
     # Slide 2: Problem & Findings Evidence
     s2_shapes = "".join([
         _sp_rect(2, "Header2", 0.6, 0.4, 12.1, 1.0, paragraphs=[
-            ("01 · PROBLEM & PROMPT-WRAPPER FAILURE MODES", 10, "059669", True, "Consolas"),
-            ("Why Unchecked AI Contract Audits Create Financial Liability", 24, "0F172A", True, "Georgia"),
+            ("01 · PROBLEM & PROMPT-WRAPPER FAILURE MODES", 10, "2E7B40", True, "Consolas"),
+            ("Why Unchecked AI Contract Audits Create Financial Liability", 24, "142D1E", True, "Georgia"),
         ], pad_l=0, pad_t=0),
-        _sp_rect(3, "ProbCol", 0.6, 1.55, 5.7, 2.55, fill_hex="FFFFFF", line_hex="CBD5E1", paragraphs=[
-            ("Silent Billing Leakage in 3PL & Supply Chains", 13, "0F172A", True, "Segoe UI"),
-            ("• Volumetric divisor inflation (4000 vs contracted 5000)", 11, "334155", False, "Segoe UI"),
-            ("• Bogus ODA charges on exempt metro pincodes", 11, "334155", False, "Segoe UI"),
-            ("• Uncapped fuel surcharges, RTO/COD leakage & duplicate AWBs", 11, "334155", False, "Segoe UI"),
-            ("• Misclassified Courier (SAC 996812 18%) vs GTA (SAC 996511 5%/RCM)", 11, "334155", False, "Segoe UI"),
+        _sp_rect(3, "ProbCol", 0.6, 1.55, 5.7, 2.55, fill_hex="FFFFFF", line_hex="D4E2D8", paragraphs=[
+            ("Silent Billing Leakage in 3PL & Supply Chains", 13, "142D1E", True, "Segoe UI"),
+            ("• Volumetric divisor inflation (4000 vs contracted 5000)", 11, "264331", False, "Segoe UI"),
+            ("• Bogus ODA charges on exempt metro pincodes", 11, "264331", False, "Segoe UI"),
+            ("• Uncapped fuel surcharges, RTO/COD leakage & duplicate AWBs", 11, "264331", False, "Segoe UI"),
+            ("• Misclassified Courier (SAC 996812 18%) vs GTA (SAC 996511 5%/RCM)", 11, "264331", False, "Segoe UI"),
         ]),
         _sp_rect(4, "FailCol", 0.6, 4.3, 5.7, 2.55, fill_hex="FEF2F2", line_hex="FECACA", paragraphs=[
             ("Why Naive LLM Auditing Breaks in Production", 13, "991B1B", True, "Segoe UI"),
@@ -200,94 +200,94 @@ def build_pptx_and_html() -> dict:
             ("• India Post pincodes mistaken for legal proof rather than non-binding", 11, "7F1D1D", False, "Segoe UI"),
         ]),
         _pic_elem(5, "FindingsImg", "rId2", 6.55, 1.55, 6.2, 3.5),
-        _sp_rect(6, "EvidenceNote", 6.55, 5.25, 6.2, 1.6, fill_hex="FFFFFF", line_hex="CBD5E1", paragraphs=[
-            ("Forensic Line-Level Evidence Workbench", 12, "0F172A", True, "Segoe UI"),
-            ("• Every claim separates Commercial Rate Overcharge vs Statutory GST Mismatch.", 11, "334155", False, "Segoe UI"),
-            ("• Verbatim contract quote + page number + dated CBIC provenance attached.", 11, "334155", False, "Segoe UI"),
+        _sp_rect(6, "EvidenceNote", 6.55, 5.25, 6.2, 1.6, fill_hex="FFFFFF", line_hex="D4E2D8", paragraphs=[
+            ("Forensic Line-Level Evidence Workbench", 12, "142D1E", True, "Segoe UI"),
+            ("• Every claim separates Commercial Rate Overcharge vs Statutory GST Mismatch.", 11, "264331", False, "Segoe UI"),
+            ("• Verbatim contract quote + page number + dated CBIC provenance attached.", 11, "264331", False, "Segoe UI"),
             ("• Ambiguous/indeterminate items abstain cleanly as UNABLE_TO_ESTABLISH.", 11, "B45309", True, "Segoe UI"),
         ]),
     ])
-    slides_data.append(("F8FAFC", s2_shapes, [("rId2", "04_findings.png")]))
+    slides_data.append(("F5F8F6", s2_shapes, [("rId2", "04_findings.png")]))
 
     # Slide 3: Core Architecture (Rule IR + Sec. 14 GST)
     s3_shapes = "".join([
         _sp_rect(2, "Header3", 0.6, 0.4, 12.1, 1.0, paragraphs=[
-            ("02 · ARCHITECTURE & SAFETY GATES", 10, "059669", True, "Consolas"),
-            ("Schema-Validated Rule IR + CGST Section 14 Tax Isolation", 24, "0F172A", True, "Georgia"),
+            ("02 · ARCHITECTURE & SAFETY GATES", 10, "2E7B40", True, "Consolas"),
+            ("Schema-Validated Rule IR + CGST Section 14 Tax Isolation", 24, "142D1E", True, "Georgia"),
         ], pad_l=0, pad_t=0),
-        _sp_rect(3, "PipelineFlow", 0.6, 1.45, 12.1, 0.85, fill_hex="0F172A", line_hex="1E293B", paragraphs=[
+        _sp_rect(3, "PipelineFlow", 0.6, 1.45, 12.1, 0.85, fill_hex="142D1E", line_hex="1D3A28", paragraphs=[
             ("1. PDF Intake + Injection Scan   →   2. Rule IR Extraction (JSON Schema)   →   3. Human Ambiguity Gate   →   4. Zero-exec() Decimal Auditor   →   5. CBIC Sec. 14 + 12-Stage Ledger", 12, "FFFFFF", True, "Segoe UI"),
-            ("Contracted rates stay None when omitted; explicit 'Nil'/'waived' stays 0.0; addendum precedence overrides base contract cleanly.", 11, "94A3B8", False, "Segoe UI"),
+            ("Contracted rates stay None when omitted; explicit 'Nil'/'waived' stays 0.0; addendum precedence overrides base contract cleanly.", 11, "88A491", False, "Segoe UI"),
         ]),
         _pic_elem(4, "RulebookImg", "rId2", 0.6, 2.55, 7.2, 4.05),
-        _sp_rect(5, "GstBox", 8.05, 2.55, 4.65, 2.15, fill_hex="FFFFFF", line_hex="CBD5E1", paragraphs=[
-            ("Indian GST & Time-of-Supply Engine", 13, "0F172A", True, "Segoe UI"),
-            ("• SAC 996511 (GTA): separates FCM w/o ITC (5%), FCM w/ ITC (18%), RCM (0% vendor invoice).", 11, "334155", False, "Segoe UI"),
-            ("• SAC 996812 (Courier): enforces statutory 18% override over erroneous 5% text.", 11, "334155", False, "Segoe UI"),
-            ("• Sept 22, 2025 boundary: CGST Sec. 14 2-of-3 check abstains when service/payment dates lack.", 11, "334155", False, "Segoe UI"),
+        _sp_rect(5, "GstBox", 8.05, 2.55, 4.65, 2.15, fill_hex="FFFFFF", line_hex="D4E2D8", paragraphs=[
+            ("Indian GST & Time-of-Supply Engine", 13, "142D1E", True, "Segoe UI"),
+            ("• SAC 996511 (GTA): separates FCM w/o ITC (5%), FCM w/ ITC (18%), RCM (0% vendor invoice).", 11, "264331", False, "Segoe UI"),
+            ("• SAC 996812 (Courier): enforces statutory 18% override over erroneous 5% text.", 11, "264331", False, "Segoe UI"),
+            ("• Sept 22, 2025 boundary: CGST Sec. 14 2-of-3 check abstains when service/payment dates lack.", 11, "264331", False, "Segoe UI"),
         ]),
-        _sp_rect(6, "SecBox", 8.05, 4.88, 4.65, 1.72, fill_hex="ECFDF5", line_hex="A7F3D0", paragraphs=[
-            ("Pre-Execution Invariant Gate (10/10 Checks)", 12, "065F46", True, "Segoe UI"),
-            ("• Monotonic zone slabs & bounded caps", 11, "047857", False, "Segoe UI"),
-            ("• Strict approval states (AUTO_VERIFIED / APPROVED / REJECTED)", 11, "047857", False, "Segoe UI"),
-            ("• India Post & Web Discovery tagged NON_BINDING", 11, "047857", False, "Segoe UI"),
+        _sp_rect(6, "SecBox", 8.05, 4.88, 4.65, 1.72, fill_hex="EDF7F0", line_hex="AFDDBB", paragraphs=[
+            ("Pre-Execution Invariant Gate (10/10 Checks)", 12, "184924", True, "Segoe UI"),
+            ("• Monotonic zone slabs & bounded caps", 11, "216131", False, "Segoe UI"),
+            ("• Strict approval states (AUTO_VERIFIED / APPROVED / REJECTED)", 11, "216131", False, "Segoe UI"),
+            ("• India Post & Web Discovery tagged NON_BINDING", 11, "216131", False, "Segoe UI"),
         ]),
     ])
-    slides_data.append(("F8FAFC", s3_shapes, [("rId2", "05_rulebook.png")]))
+    slides_data.append(("F5F8F6", s3_shapes, [("rId2", "05_rulebook.png")]))
 
     # Slide 4: 12-Stage Recovery Ledger & Security Posture
     s4_shapes = "".join([
         _sp_rect(2, "Header4", 0.6, 0.4, 12.1, 1.0, paragraphs=[
-            ("03 · FINOPS RECOVERY LIFECYCLE & HARDENED BOUNDARIES", 10, "059669", True, "Consolas"),
-            ("12-Stage Append-Only Recovery Ledger & Multi-Tenant Security", 24, "0F172A", True, "Georgia"),
+            ("03 · FINOPS RECOVERY LIFECYCLE & HARDENED BOUNDARIES", 10, "2E7B40", True, "Consolas"),
+            ("12-Stage Append-Only Recovery Ledger & Multi-Tenant Security", 24, "142D1E", True, "Georgia"),
         ], pad_l=0, pad_t=0),
         _pic_elem(3, "RecoveryImg", "rId2", 0.6, 1.5, 7.35, 4.15),
-        _sp_rect(4, "LedgerFacts", 0.6, 5.8, 7.35, 1.15, fill_hex="FFFFFF", line_hex="CBD5E1", paragraphs=[
-            ("Financial Discipline: Never Confuse Paper Credit Notes with Cash Benefit", 12, "0F172A", True, "Segoe UI"),
-            ("Decimal append-only SQLite events enforce overpayment caps, partial CN utilization tranches, idempotent references, reversals, and fee recognition strictly on realized benefit.", 11, "334155", False, "Segoe UI"),
+        _sp_rect(4, "LedgerFacts", 0.6, 5.8, 7.35, 1.15, fill_hex="FFFFFF", line_hex="D4E2D8", paragraphs=[
+            ("Financial Discipline: Never Confuse Paper Credit Notes with Cash Benefit", 12, "142D1E", True, "Segoe UI"),
+            ("Decimal append-only SQLite events enforce overpayment caps, partial CN utilization tranches, idempotent references, reversals, and fee recognition strictly on realized benefit.", 11, "264331", False, "Segoe UI"),
         ]),
-        _sp_rect(5, "SecurityCol", 8.2, 1.5, 4.5, 5.45, fill_hex="0F172A", line_hex="1E293B", paragraphs=[
-            ("Verified Production-Grade Controls", 14, "34D399", True, "Segoe UI"),
+        _sp_rect(5, "SecurityCol", 8.2, 1.5, 4.5, 5.45, fill_hex="142D1E", line_hex="1D3A28", paragraphs=[
+            ("Verified Production-Grade Controls", 14, "56BA71", True, "Segoe UI"),
             ("", 6, "FFFFFF", False, "Segoe UI"),
             ("• Auth & Tenant Isolation", 12, "FFFFFF", True, "Segoe UI"),
-            ("  Optional bearer/API-token + per-tenant HTTP 403 cross-client blocking.", 11, "CBD5E1", False, "Segoe UI"),
+            ("  Optional bearer/API-token + per-tenant HTTP 403 cross-client blocking.", 11, "D4E2D8", False, "Segoe UI"),
             ("• SQLite WAL + BEGIN IMMEDIATE", 12, "FFFFFF", True, "Segoe UI"),
-            ("  Atomic UNIQUE(client_id, idempotency_key) upload safety.", 11, "CBD5E1", False, "Segoe UI"),
+            ("  Atomic UNIQUE(client_id, idempotency_key) upload safety.", 11, "D4E2D8", False, "Segoe UI"),
             ("• Webhook SSRF Prevention", 12, "FFFFFF", True, "Segoe UI"),
-            ("  HTTPS public hosts only; blocks loopback, RFC1918 & metadata IPs.", 11, "CBD5E1", False, "Segoe UI"),
+            ("  HTTPS public hosts only; blocks loopback, RFC1918 & metadata IPs.", 11, "D4E2D8", False, "Segoe UI"),
             ("• Bounded Untrusted Input", 12, "FFFFFF", True, "Segoe UI"),
-            ("  10 MB max, 50 PDF pages, 25k CSV rows, formula-escaped .xlsx.", 11, "CBD5E1", False, "Segoe UI"),
+            ("  10 MB max, 50 PDF pages, 25k CSV rows, formula-escaped .xlsx.", 11, "D4E2D8", False, "Segoe UI"),
             ("• MCP Containment", 12, "FFFFFF", True, "Segoe UI"),
-            ("  ALLOWED_PACKS + os.path.realpath path traversal guard.", 11, "CBD5E1", False, "Segoe UI"),
+            ("  ALLOWED_PACKS + os.path.realpath path traversal guard.", 11, "D4E2D8", False, "Segoe UI"),
         ]),
     ])
-    slides_data.append(("F8FAFC", s4_shapes, [("rId2", "06_recovery.png")]))
+    slides_data.append(("F5F8F6", s4_shapes, [("rId2", "06_recovery.png")]))
 
     # Slide 5: Honest Evaluation Benchmarks & Next Step
     s5_shapes = "".join([
         _sp_rect(2, "Header5", 0.6, 0.4, 12.1, 1.0, paragraphs=[
-            ("04 · HONEST BENCHMARKS & PILOT ROADMAP", 10, "059669", True, "Consolas"),
-            ("Transparent Multi-Tier Evaluation & Design-Partner Readiness", 24, "0F172A", True, "Georgia"),
+            ("04 · HONEST BENCHMARKS & PILOT ROADMAP", 10, "2E7B40", True, "Consolas"),
+            ("Transparent Multi-Tier Evaluation & Design-Partner Readiness", 24, "142D1E", True, "Georgia"),
         ], pad_l=0, pad_t=0),
         _pic_elem(3, "ReportsImg", "rId2", 0.6, 1.5, 7.6, 4.25),
-        _sp_rect(4, "EvalStats", 8.45, 1.5, 4.25, 2.55, fill_hex="FFFFFF", line_hex="CBD5E1", paragraphs=[
-            ("5 Evaluation Suites (Zero Unverified Claims)", 12, "0F172A", True, "Segoe UI"),
-            ("• freight_pack: 1,206 rows · 100% Prec/Rec · 0 FP", 11, "334155", False, "Segoe UI"),
-            ("• supply_pack: 300 rows · 100% Prec/Rec · 0 FP", 11, "334155", False, "Segoe UI"),
-            ("• heldout_10_months: 10,050 rows · ~71 ms/1k", 11, "334155", False, "Segoe UI"),
-            ("• scripted_paraphrases: 250 rows · 10 Sec.14 abstains", 11, "334155", False, "Segoe UI"),
-            ("• adversarial_edge: 40 rows · Inj/OCR blocked", 11, "334155", False, "Segoe UI"),
+        _sp_rect(4, "EvalStats", 8.45, 1.5, 4.25, 2.55, fill_hex="FFFFFF", line_hex="D4E2D8", paragraphs=[
+            ("5 Evaluation Suites (Zero Unverified Claims)", 12, "142D1E", True, "Segoe UI"),
+            ("• freight_pack: 1,206 rows · 100% Prec/Rec · 0 FP", 11, "264331", False, "Segoe UI"),
+            ("• supply_pack: 300 rows · 100% Prec/Rec · 0 FP", 11, "264331", False, "Segoe UI"),
+            ("• heldout_10_months: 10,050 rows · ~71 ms/1k", 11, "264331", False, "Segoe UI"),
+            ("• scripted_paraphrases: 250 rows · 10 Sec.14 abstains", 11, "264331", False, "Segoe UI"),
+            ("• adversarial_edge: 40 rows · Inj/OCR blocked", 11, "264331", False, "Segoe UI"),
         ]),
         _sp_rect(5, "HonestBox", 8.45, 4.25, 4.25, 1.5, fill_hex="FFFBEB", line_hex="FCD34D", paragraphs=[
             ("Real-World Pilot Status: 0 Live Invoices", 12, "92400E", True, "Segoe UI"),
             ("All accuracy metrics today come from synthetic & adversarial suites. Live Tally/SAP sync is NOT wired yet (5-sheet .xlsx + n8n template ready).", 11, "78350F", False, "Segoe UI"),
         ]),
-        _sp_rect(6, "NextStepBanner", 0.6, 5.95, 12.1, 1.0, fill_hex="0F172A", line_hex="059669", paragraphs=[
-            ("Immediate Next Step: 3-Month Shadowed Pilot with 1–3 Indian D2C / 3PL Finance Teams", 14, "34D399", True, "Georgia"),
-            ("Run real PDF contracts (including messy scans) + monthly AWB CSVs alongside client CAs to verify actual recovery yield before full ERP integration.", 12, "E2E8F0", False, "Segoe UI"),
+        _sp_rect(6, "NextStepBanner", 0.6, 5.95, 12.1, 1.0, fill_hex="142D1E", line_hex="398F4D", paragraphs=[
+            ("Immediate Next Step: 3-Month Shadowed Pilot with 1–3 Indian D2C / 3PL Finance Teams", 14, "56BA71", True, "Georgia"),
+            ("Run real PDF contracts (including messy scans) + monthly AWB CSVs alongside client CAs to verify actual recovery yield before full ERP integration.", 12, "EAF2EC", False, "Segoe UI"),
         ]),
     ])
-    slides_data.append(("F8FAFC", s5_shapes, [("rId2", "07_reports.png")]))
+    slides_data.append(("F5F8F6", s5_shapes, [("rId2", "07_reports.png")]))
 
     # Write PPTX OOXML zip archive cleanly
     media_files = sorted({img for _, _, imgs in slides_data for _, img in imgs})
@@ -381,12 +381,12 @@ def build_pptx_and_html() -> dict:
         '<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="ClauseAuditFinOps">'
         '<a:themeElements>'
         '<a:clrScheme name="FinOps">'
-        '<a:dk1><a:srgbClr val="0F172A"/></a:dk1><a:lt1><a:srgbClr val="F8FAFC"/></a:lt1>'
-        '<a:dk2><a:srgbClr val="1E293B"/></a:dk2><a:lt2><a:srgbClr val="E2E8F0"/></a:lt2>'
-        '<a:accent1><a:srgbClr val="059669"/></a:accent1><a:accent2><a:srgbClr val="D97706"/></a:accent2>'
-        '<a:accent3><a:srgbClr val="B91C1C"/></a:accent3><a:accent4><a:srgbClr val="475569"/></a:accent4>'
-        '<a:accent5><a:srgbClr val="0284C7"/></a:accent5><a:accent6><a:srgbClr val="64748B"/></a:accent6>'
-        '<a:hlink><a:srgbClr val="059669"/></a:hlink><a:folHlink><a:srgbClr val="047857"/></a:folHlink>'
+        '<a:dk1><a:srgbClr val="142D1E"/></a:dk1><a:lt1><a:srgbClr val="F5F8F6"/></a:lt1>'
+        '<a:dk2><a:srgbClr val="1D3A28"/></a:dk2><a:lt2><a:srgbClr val="EAF2EC"/></a:lt2>'
+        '<a:accent1><a:srgbClr val="398F4D"/></a:accent1><a:accent2><a:srgbClr val="D97706"/></a:accent2>'
+        '<a:accent3><a:srgbClr val="B91C1C"/></a:accent3><a:accent4><a:srgbClr val="3A5644"/></a:accent4>'
+        '<a:accent5><a:srgbClr val="2E7B40"/></a:accent5><a:accent6><a:srgbClr val="516E5B"/></a:accent6>'
+        '<a:hlink><a:srgbClr val="398F4D"/></a:hlink><a:folHlink><a:srgbClr val="216131"/></a:folHlink>'
         '</a:clrScheme>'
         '<a:fontScheme name="FinOpsFonts"><a:majorFont><a:latin typeface="Georgia"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>'
         '<a:minorFont><a:latin typeface="Segoe UI"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme>'
@@ -430,23 +430,23 @@ def build_pptx_and_html() -> dict:
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>ClauseAudit v2.1 — Hackathon Deck</title>
 <style>
-  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: #0f172a; color: #0f172a; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: #142D1E; color: #142D1E; }
   .wrap { max-width: 1220px; margin: 0 auto; padding: 32px 20px 64px; display: flex; flex-direction: column; gap: 36px; }
   .slide { aspect-ratio: 16 / 9; border-radius: 12px; padding: 38px 44px; box-sizing: border-box; box-shadow: 0 20px 45px rgba(0,0,0,0.45); display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
-  .dark { background: #0f172a; color: #f8fafc; border-top: 8px solid #059669; }
-  .light { background: #f8fafc; color: #0f172a; border: 1px solid #cbd5e1; }
-  .eyebrow { font-family: Consolas, monospace; font-size: 12px; letter-spacing: 0.08em; color: #059669; text-transform: uppercase; font-weight: 700; }
-  .dark .eyebrow { color: #34d399; }
+  .dark { background: #142D1E; color: #F5F8F6; border-top: 8px solid #398F4D; }
+  .light { background: #F5F8F6; color: #142D1E; border: 1px solid #D4E2D8; }
+  .eyebrow { font-family: Consolas, monospace; font-size: 12px; letter-spacing: 0.08em; color: #2E7B40; text-transform: uppercase; font-weight: 700; }
+  .dark .eyebrow { color: #56BA71; }
   h1, h2 { font-family: Georgia, serif; margin: 6px 0 12px; font-weight: 500; line-height: 1.15; }
   h1 { font-size: 34px; } h2 { font-size: 28px; }
   .grid2 { display: grid; grid-template-columns: 1fr 1.12fr; gap: 28px; align-items: start; flex: 1; margin-top: 10px; }
-  .card { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px 18px; margin-bottom: 14px; font-size: 14px; line-height: 1.45; }
-  .dark .card { background: #1e293b; border-color: #334155; color: #e2e8f0; }
+  .card { background: #ffffff; border: 1px solid #D4E2D8; border-radius: 8px; padding: 14px 18px; margin-bottom: 14px; font-size: 14px; line-height: 1.45; }
+  .dark .card { background: #1D3A28; border-color: #2B5239; color: #EAF2EC; }
   .danger { background: #fef2f2; border-color: #fecaca; color: #7f1d1d; }
   .warn { background: #fffbeb; border-color: #fcd34d; color: #78350f; }
-  .shot { width: 100%; border-radius: 8px; border: 1px solid #cbd5e1; object-fit: cover; }
-  .flow { background: #0f172a; color: #fff; padding: 12px 18px; border-radius: 8px; font-size: 13px; margin: 10px 0 16px; }
-  .foot { font-size: 12px; color: #64748b; display: flex; justify-content: space-between; }
+  .shot { width: 100%; border-radius: 8px; border: 1px solid #D4E2D8; object-fit: cover; }
+  .flow { background: #142D1E; color: #fff; padding: 12px 18px; border-radius: 8px; font-size: 13px; margin: 10px 0 16px; }
+  .foot { font-size: 12px; color: #516E5B; display: flex; justify-content: space-between; }
   .dark .foot { color: #fbbf24; }
   @media print { .wrap { padding: 0; gap: 0; } .slide { page-break-after: always; border-radius: 0; } }
 </style>
@@ -582,18 +582,18 @@ def _wrap_text(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.ImageFont, 
 
 
 def _render_title_slate(out_path: str, heading: str, sub: str, badge: str, bullets: list[str]):
-    img = Image.new("RGB", (1920, 1080), "#0F172A")
+    img = Image.new("RGB", (1920, 1080), "#142D1E")
     draw = ImageDraw.Draw(img)
     f_eyebrow = _load_font("consolab.ttf", 26)
     f_title = _load_font("georgiab.ttf", 68)
     f_sub = _load_font("segoeui.ttf", 32)
     f_bullet = _load_font("segoeui.ttf", 28)
 
-    # Top emerald accent rule
-    draw.rectangle([0, 0, 1920, 12], fill="#059669")
+    # Top mint-leaf accent rule
+    draw.rectangle([0, 0, 1920, 12], fill="#398F4D")
     # Badge pill
-    draw.rounded_rectangle([140, 130, 880, 194], radius=8, fill="#1E293B", outline="#334155", width=2)
-    draw.text((168, 148), badge, font=f_eyebrow, fill="#34D399")
+    draw.rounded_rectangle([140, 130, 880, 194], radius=8, fill="#1D3A28", outline="#2B5239", width=2)
+    draw.text((168, 148), badge, font=f_eyebrow, fill="#56BA71")
 
     y = 245
     for line in _wrap_text(draw, heading, f_title, 1600):
@@ -602,22 +602,22 @@ def _render_title_slate(out_path: str, heading: str, sub: str, badge: str, bulle
 
     y += 18
     for line in _wrap_text(draw, sub, f_sub, 1520):
-        draw.text((140, y), line, font=f_sub, fill="#CBD5E1")
+        draw.text((140, y), line, font=f_sub, fill="#D4E2D8")
         y += 44
 
     y += 42
     for idx_b, b in enumerate(bullets, start=1):
-        draw.rounded_rectangle([140, y, 1740, y + 68], radius=8, fill="#1E293B", outline="#334155", width=1)
-        draw.rounded_rectangle([162, y + 16, 212, y + 52], radius=6, fill="#059669")
+        draw.rounded_rectangle([140, y, 1740, y + 68], radius=8, fill="#1D3A28", outline="#2B5239", width=1)
+        draw.rounded_rectangle([162, y + 16, 212, y + 52], radius=6, fill="#398F4D")
         draw.text((175, y + 20), f"{idx_b:02d}", font=f_eyebrow, fill="#FFFFFF")
-        draw.text((234, y + 18), b, font=f_bullet, fill="#E2E8F0")
+        draw.text((234, y + 18), b, font=f_bullet, fill="#EAF2EC")
         y += 88
 
     img.save(out_path, "PNG")
 
 
 def _render_ui_frame(src_png: str, out_path: str, tag: str, caption: str):
-    canvas = Image.new("RGB", (1920, 1080), "#0F172A")
+    canvas = Image.new("RGB", (1920, 1080), "#142D1E")
     shot = Image.open(src_png).convert("RGB")
     # Fit inside 1920x952 at top cleanly while reserving bottom 128px lower-third caption bar
     target_w, target_h = 1920, 952
@@ -625,21 +625,21 @@ def _render_ui_frame(src_png: str, out_path: str, tag: str, caption: str):
     canvas.paste(shot_resized, (0, 0))
 
     draw = ImageDraw.Draw(canvas)
-    draw.rectangle([0, 952, 1920, 1080], fill="#0F172A")
-    draw.rectangle([0, 952, 1920, 956], fill="#059669")
+    draw.rectangle([0, 952, 1920, 1080], fill="#142D1E")
+    draw.rectangle([0, 952, 1920, 956], fill="#398F4D")
 
     f_tag = _load_font("consolab.ttf", 22)
     f_cap = _load_font("segoeuib.ttf", 28)
 
     tag_w = max(230, draw.textbbox((0, 0), tag, font=f_tag)[2] + 44)
-    draw.rounded_rectangle([48, 984, 48 + tag_w, 1044], radius=6, fill="#059669")
+    draw.rounded_rectangle([48, 984, 48 + tag_w, 1044], radius=6, fill="#398F4D")
     draw.text((70, 1001), tag, font=f_tag, fill="#FFFFFF")
 
     cap_x = 48 + tag_w + 28
     cap_lines = _wrap_text(draw, caption, f_cap, 1872 - cap_x)
     cap_y = 998 if len(cap_lines) == 1 else 980
     for cl in cap_lines[:2]:
-        draw.text((cap_x, cap_y), cl, font=f_cap, fill="#F8FAFC")
+        draw.text((cap_x, cap_y), cl, font=f_cap, fill="#F5F8F6")
         cap_y += 36
     canvas.save(out_path, "PNG")
 

@@ -26,7 +26,7 @@ ClauseAudit v2.1 was red-teamed and upgraded from an initial working prototype (
 - `clauseaudit/ast_schema.py`, `clauseaudit/auditor.py`, `clauseaudit/cbic_verify.py`, `clauseaudit/compiler.py`, `clauseaudit/disputes.py`, `clauseaudit/gst_engine.py`, `clauseaudit/pipeline.py`, `clauseaudit/store.py`, `clauseaudit/verifier.py`
 - `data/freight_pack/rate_contract.pdf`, `data/supply_pack/rate_contract.pdf`
 - `results/benchmark_summary.json`, `scripts/evaluate.py`, `scripts/generate_contracts.py`
-- `frontend/vite.config.ts`, `frontend/tsconfig.tsbuildinfo`, `frontend/src/index.css`, `frontend/src/App.tsx`, `frontend/src/api.ts`, `frontend/src/types.ts`, `frontend/src/components/CompilerView.tsx`, `frontend/src/components/DisputesView.tsx`, `frontend/src/components/FindingsWorkbench.tsx` (and deleted legacy `frontend/src/components/EngineDrawer.tsx`)
+- `frontend/index.html`, `frontend/public/icon.svg`, `frontend/vite.config.ts`, `frontend/tsconfig.tsbuildinfo`, `frontend/src/index.css`, `frontend/src/App.tsx`, `frontend/src/api.ts`, `frontend/src/types.ts`, `frontend/src/components/CompilerView.tsx`, `frontend/src/components/DisputesView.tsx`, `frontend/src/components/FindingsWorkbench.tsx` (and deleted legacy `frontend/src/components/EngineDrawer.tsx`)
 
 ### Newly Added Files
 - `clauseaudit/security.py`
@@ -61,7 +61,7 @@ ClauseAudit v2.1 was red-teamed and upgraded from an initial working prototype (
 
 ## 5. UI/UX & New Features Summary
 
-- **FinOps Design System:** Quiet Ink Navy (`#0F172A`), warm neutral ground (`#F8FAFC`), tabular numerals (`₹` Indian formatting), semantic Emerald/Amber/Muted Red status indicators.
+- **FinOps Design System:** Light institutional canvas (`#F5F8F6` ground / `#FFFFFF` ledgers) paired with Deep Forest Pine (`#142D1E`) and Leaf Mint (`#398F4D` / `#56BA71`) greens, tabular numerals (`₹` Indian formatting), and semantic Crimson/Amber alerts.
 - **7 Cohesive Views:**
   1. `OverviewView` (Executive KPI cards, 6-milestone summary bar, commercial vs GST breakdown, Governance panel)
   2. `AuditWorkspaceView` (Live PDF+CSV upload intake with explicit guardrails, isolated Synthetic Demo quick-loader & **Reset Demo Runs**, separated run history)
@@ -78,12 +78,12 @@ ClauseAudit v2.1 was red-teamed and upgraded from an initial working prototype (
 
 | Check | Command | Result |
 |---|---|---|
-| **TypeScript & Vite Build** | `.\node_modules\.bin\tsc.cmd --noEmit && npm.cmd run build` | Exited `0` in `694ms` (`dist/assets/index-BO0S7LKC.js` `327.80 kB`, `index-CLLJfN14.css` `28.02 kB`, PWA SW generated) |
-| **Pytest & Coverage** | `.\.venv\Scripts\python.exe -m pytest -v --cov=clauseaudit` | **`10 passed in 22.84s`** (`0 failed`, `0 skipped`, `79%` total across `1,792` stmts: `ast_schema 100%`, `pipeline 96%`, `verifier 95%`, `auditor 91%`) |
-| **Multi-Tier Benchmarks** | `.\.venv\Scripts\python.exe scripts/evaluate.py` | Exited `0`: `freight_pack` (`1,206` rows, `114/114`, `100%` P/R, `0` FP, `₹0.00` MAE, `75.32 ms`), `supply_pack` (`300` rows, `11/11`, `100%` P/R, `0` FP, `10.04 ms`), `heldout_10_months` (`10,050` rows, `950/950`, `69.5 ms/1k`), `scripted_paraphrases` (`250` rows, `10` abstains, `100%` cond acc, `0` FP), `adversarial_edge_suite` (`40` rows, `10` abstains, injection & OCR blocked cleanly), `real_world_pilot`: `conducted=false`, `0` invoices |
+| **TypeScript & Vite Build** | `.\node_modules\.bin\tsc.cmd --noEmit && npm.cmd run build` | Exited `0` in `1.28s` (`dist/assets/index-CksWvsMY.js` `327.80 kB`, `index-C90x7RX4.css` `27.69 kB`, PWA SW generated) |
+| **Pytest & Coverage** | `.\.venv\Scripts\python.exe -m pytest -v --cov=clauseaudit` | **`10 passed in 29.01s`** (`0 failed`, `0 skipped`, `79%` total across `1,792` stmts: `ast_schema 100%`, `pipeline 96%`, `verifier 95%`, `auditor 91%`) |
+| **Multi-Tier Benchmarks** | `.\.venv\Scripts\python.exe scripts/evaluate.py` | Exited `0`: `freight_pack` (`1,206` rows, `114/114`, `100%` P/R, `0` FP, `₹0.00` MAE, `107.82 ms`), `supply_pack` (`300` rows, `11/11`, `100%` P/R, `0` FP, `12.90 ms`), `heldout_10_months` (`10,050` rows, `950/950`, `94.97 ms/1k`), `scripted_paraphrases` (`250` rows, `10` abstains, `100%` cond acc, `0` FP), `adversarial_edge_suite` (`40` rows, `10` abstains, injection & OCR blocked cleanly), `real_world_pilot`: `conducted=false`, `0` invoices |
 | **Live Edge Headless CDP** | `inspect_ui_edge.py 8010` across all 7 tabs + Tour + Ledger tranches + Reset Demo | `console_errors: []`, `exceptions: []`, `http_errors: []`; no horizontal overflow at `1920x1080` (`1920<=1920`), `1366x768` (`1351<=1366`), `390x844` (`390<=390`) |
-| **OpenAPI & Review Bundle** | `.\.venv\Scripts\python.exe scripts/build_chatgpt_bundle.py` | Updated `exports/openapi.json` + `exports/clauseaudit_chatgpt_bundle.zip` (`78` files) |
-| **Deck & Video Validation** | `scripts/build_presentation.py` + `zipfile`/`ET.fromstring` + `ffprobe` | `PPTX_OK 24 entries` (5 slides valid XML); `clauseaudit_demo.mp4` `2.73 MB`, `h264`, `1920x1080`, `30/1 fps`, `77.0s`; rendered frames visually inspected |
+| **OpenAPI & Review Bundle** | `.\.venv\Scripts\python.exe scripts/build_chatgpt_bundle.py` | Updated `exports/openapi.json` + `exports/clauseaudit_chatgpt_bundle.zip` (`79` files) |
+| **Deck & Video Validation** | `scripts/build_presentation.py` + `zipfile`/`ET.fromstring` + `ffprobe` | `PPTX_OK 24 entries` (5 slides valid XML); `clauseaudit_demo.mp4` `2.75 MB`, `h264`, `1920x1080`, `30/1 fps`, `77.0s`; rendered frames visually inspected |
 
 ---
 

@@ -4,13 +4,37 @@
   --font-serif: "Instrument Serif", Georgia, serif;
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Light FinOps palette anchored in Forest Pine & Mint Leaf greens */
+  --color-slate-50: #F5F8F6;
+  --color-slate-100: #EAF2EC;
+  --color-slate-200: #D4E2D8;
+  --color-slate-300: #B9CEBF;
+  --color-slate-400: #88A491;
+  --color-slate-500: #516E5B;
+  --color-slate-600: #3A5644;
+  --color-slate-700: #264331;
+  --color-slate-800: #1D3A28;
+  --color-slate-900: #142D1E;
+  --color-slate-950: #0D2014;
+
+  --color-emerald-50: #EDF7F0;
+  --color-emerald-100: #D6EEDD;
+  --color-emerald-200: #AFDDBB;
+  --color-emerald-300: #7BC891;
+  --color-emerald-400: #56BA71;
+  --color-emerald-500: #398F4D;
+  --color-emerald-600: #2E7B40;
+  --color-emerald-700: #216131;
+  --color-emerald-800: #184924;
+  --color-emerald-900: #11351A;
 }
 
 @layer base {
   body {
     font-family: var(--font-sans);
-    background-color: #F8FAFC;
-    color: #0F172A;
+    background-color: #F5F8F6;
+    color: #142D1E;
   }
   .tabular {
     font-variant-numeric: tabular-nums;

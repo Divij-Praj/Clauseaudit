@@ -38,8 +38,8 @@
     "firm_contingency_20pct": 1539.53,
     "client_net_80pct": 6158.13,
     "recovery_realization_rate": null,
-    "audit_ms": 75.32,
-    "total_ms": 510.16,
+    "audit_ms": 107.82,
+    "total_ms": 623.73,
     "invariants_passed": "10/10"
   },
   "supply_pack": {
@@ -72,8 +72,8 @@
     "firm_contingency_20pct": 1209.79,
     "client_net_80pct": 4839.16,
     "recovery_realization_rate": null,
-    "audit_ms": 10.04,
-    "total_ms": 190.5,
+    "audit_ms": 12.9,
+    "total_ms": 208.06,
     "invariants_passed": "9/9"
   },
   "heldout_10_months": {
@@ -93,7 +93,7 @@
     "planted_overcharge": 66386.24,
     "caught_overcharge": 66384.51,
     "rupee_recall": 1.0,
-    "avg_audit_ms_per_1k": 69.5
+    "avg_audit_ms_per_1k": 94.97
   },
   "unseen_template_generalization": {
     "benchmark_tier": "scripted_paraphrases",
@@ -160,7 +160,7 @@
     "compiled_code_engine": {
       "compile_tokens_per_contract_once": 1400,
       "audit_tokens_per_1k_lines": 0,
-      "audit_latency_ms_per_1k": 69.5,
+      "audit_latency_ms_per_1k": 94.97,
       "status_accuracy": 1.0,
       "rupee_recall": 1.0,
       "execution_safety": "Whitelisted declarative Rule IR v2.1 (zero eval/exec)"

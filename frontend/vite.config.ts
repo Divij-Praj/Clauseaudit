@@ -20,8 +20,8 @@ export default defineConfig({
         name: 'ClauseAudit — Contract-to-IR Forensic Cost-Recovery',
         short_name: 'ClauseAudit',
         description: 'Compiles vendor & freight rate contracts into inspectable Rule IR to detect & recover billing discrepancies.',
-        theme_color: '#0F172A',
-        background_color: '#F8FAFC',
+        theme_color: '#142D1E',
+        background_color: '#F5F8F6',
         display: 'standalone',
         start_url: '/',
         icons: [
