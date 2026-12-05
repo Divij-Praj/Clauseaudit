@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ClauseAudit v2.1 — Hackathon Deck</title>
+<style>
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: #0f172a; color: #0f172a; }
+  .wrap { max-width: 1220px; margin: 0 auto; padding: 32px 20px 64px; display: flex; flex-direction: column; gap: 36px; }
+  .slide { aspect-ratio: 16 / 9; border-radius: 12px; padding: 38px 44px; box-sizing: border-box; box-shadow: 0 20px 45px rgba(0,0,0,0.45); display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
+  .dark { background: #0f172a; color: #f8fafc; border-top: 8px solid #059669; }
+  .light { background: #f8fafc; color: #0f172a; border: 1px solid #cbd5e1; }
+  .eyebrow { font-family: Consolas, monospace; font-size: 12px; letter-spacing: 0.08em; color: #059669; text-transform: uppercase; font-weight: 700; }
+  .dark .eyebrow { color: #34d399; }
+  h1, h2 { font-family: Georgia, serif; margin: 6px 0 12px; font-weight: 500; line-height: 1.15; }
+  h1 { font-size: 34px; } h2 { font-size: 28px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1.12fr; gap: 28px; align-items: start; flex: 1; margin-top: 10px; }
+  .card { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px 18px; margin-bottom: 14px; font-size: 14px; line-height: 1.45; }
+  .dark .card { background: #1e293b; border-color: #334155; color: #e2e8f0; }
+  .danger { background: #fef2f2; border-color: #fecaca; color: #7f1d1d; }
+  .warn { background: #fffbeb; border-color: #fcd34d; color: #78350f; }
+  .shot { width: 100%; border-radius: 8px; border: 1px solid #cbd5e1; object-fit: cover; }
+  .flow { background: #0f172a; color: #fff; padding: 12px 18px; border-radius: 8px; font-size: 13px; margin: 10px 0 16px; }
+  .foot { font-size: 12px; color: #64748b; display: flex; justify-content: space-between; }
+  .dark .foot { color: #fbbf24; }
+  @media print { .wrap { padding: 0; gap: 0; } .slide { page-break-after: always; border-radius: 0; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="slide dark">
+    <div>
+      <div class="eyebrow">ClauseAudit v2.1 · Forensic FinOps Engine</div>
+      <div class="grid2">
+        <div>
+          <h1>Compile Contracts into Rule IR Once. Audit Invoices Deterministically.</h1>
+          <p style="color:#cbd5e1;font-size:15px;line-height:1.5;">Automated B2B freight and procurement billing audits anchored in schema-validated intermediate rules, Indian GST Sec. 14 logic, and 12-stage recovery tracking.</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px;">
+            <div class="card"><div class="eyebrow">Zero eval/exec</div><strong style="font-size:22px;font-family:Georgia">Rule IR 2.1</strong><div>Schema-validated declarative rules</div></div>
+            <div class="card"><div class="eyebrow">Synthetic Speed</div><strong style="font-size:22px;font-family:Georgia">~79 ms / 1.2k</strong><div>₹7,697.66 discrepancy caught</div></div>
+          </div>
+        </div>
+        <div>
+          <img class="shot" src="screenshots/01_overview.png" alt="ClauseAudit Overview" />
+          <div class="card" style="margin-top:12px;">
+            <strong>Why Judges Trust This Architecture</strong><br/>
+            • Missing annexures or OCR defects pause in PENDING_APPROVAL<br/>
+            • Commercial pricing separated from statutory CBIC GST<br/>
+            • Credit Note Issued separated from Cash Realized Benefit
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><span>Disclosure: Synthetic & adversarial evaluation suites only (0 real customer pilot invoices yet).</span><span>Slide 1 / 5</span></div>
+  </section>
+
+  <section class="slide light">
+    <div>
+      <div class="eyebrow">01 · Problem & Failure Modes</div>
+      <h2>Why Unchecked AI Contract Audits Create Financial Liability</h2>
+      <div class="grid2">
+        <div>
+          <div class="card"><strong>Silent Billing Leakage in 3PL & Supply Chains</strong><br/>• Volumetric divisor drift (4000 vs contracted 5000)<br/>• Bogus ODA fees on exempt metro pincodes<br/>• Uncapped fuel surcharges, RTO/COD leakage & duplicate AWBs<br/>• Courier (SAC 996812 18%) vs GTA (SAC 996511 5%/RCM) mismatch</div>
+          <div class="card danger"><strong>Why Naive LLM Auditing Breaks</strong><br/>• Missing rates & annexures get fabricated instead of None<br/>• Equal-precedence conflicts guessed silently<br/>• Prompt injections inside vendor PDFs can hijack LLM code<br/>• India Post pincodes mistaken for statutory ODA proof</div>
+        </div>
+        <div>
+          <img class="shot" src="screenshots/04_findings.png" alt="Findings & Evidence Workbench" />
+          <div class="card" style="margin-top:12px;"><strong>Forensic Evidence Workbench:</strong> Commercial Error vs Statutory GST Tax Mismatch + Clause/Page quote + <code>UNABLE_TO_ESTABLISH</code> abstention on indeterminate rules.</div>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><span>ClauseAudit v2.1 FinOps Desk</span><span>Slide 2 / 5</span></div>
+  </section>
+
+  <section class="slide light">
+    <div>
+      <div class="eyebrow">02 · Core Architecture & Safety Gates</div>
+      <h2>Schema-Validated Rule IR + CGST Section 14 Tax Isolation</h2>
+      <div class="flow"><strong>1. PDF Intake + Injection Scan</strong> → <strong>2. Rule IR Schema</strong> → <strong>3. Human Ambiguity Gate</strong> → <strong>4. Zero-exec() Decimal Auditor</strong> → <strong>5. Sec. 14 GST + Recovery Ledger</strong></div>
+      <div class="grid2" style="grid-template-columns:1.25fr 1fr;">
+        <img class="shot" src="screenshots/05_rulebook.png" alt="Compiled Rulebook & Invariants" />
+        <div>
+          <div class="card"><strong>Indian GST & Sec. 14 Time-of-Supply</strong><br/>• SAC 996511 separates FCM w/o ITC (5%), FCM w/ ITC (18%) & RCM (0%)<br/>• SAC 996812 courier enforces mandatory 18% override<br/>• Sept 22, 2025 transition requires 2-of-3 dates or cleanly abstains</div>
+          <div class="card" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46;"><strong>Pre-Execution Invariant Gate (10/10)</strong><br/>Monotonic zones, bounded caps, zero <code>exec()</code>, strict approval states, non-binding postal discovery tagging.</div>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><span>ClauseAudit v2.1 FinOps Desk</span><span>Slide 3 / 5</span></div>
+  </section>
+
+  <section class="slide light">
+    <div>
+      <div class="eyebrow">03 · Recovery Lifecycle & Security Posture</div>
+      <h2>12-Stage Append-Only Recovery Ledger & Multi-Tenant Security</h2>
+      <div class="grid2" style="grid-template-columns:1.25fr 1fr;">
+        <div>
+          <img class="shot" src="screenshots/06_recovery.png" alt="12-Stage Recovery Ledger" />
+          <div class="card" style="margin-top:10px;"><strong>Paper CN ≠ Cash Benefit:</strong> Partial CNs, idempotent settlement refs, balance caps, reversals, and realized-only contingency fees enforced in SQLite.</div>
+        </div>
+        <div class="card" style="background:#0f172a;color:#e2e8f0;height:100%;">
+          <strong style="color:#34d399;font-size:16px;">Verified Hardened Controls</strong><br/><br/>
+          • <strong>Auth & Tenant Isolation:</strong> Optional bearer/API token + per-tenant HTTP 403 boundary.<br/><br/>
+          • <strong>WAL + BEGIN IMMEDIATE:</strong> Atomic <code>UNIQUE(client_id, idempotency_key)</code> upload safety.<br/><br/>
+          • <strong>SSRF Webhooks:</strong> HTTPS public hosts only; loopback/RFC1918/metadata blocked.<br/><br/>
+          • <strong>Input Bounds:</strong> 10 MB / 50 PDF pages / 25k CSV rows / formula-escaped <code>.xlsx</code>.<br/><br/>
+          • <strong>MCP Guard:</strong> <code>ALLOWED_PACKS</code> + realpath traversal check.
+        </div>
+      </div>
+    </div>
+    <div class="foot"><span>ClauseAudit v2.1 FinOps Desk</span><span>Slide 4 / 5</span></div>
+  </section>
+
+  <section class="slide light">
+    <div>
+      <div class="eyebrow">04 · Honest Benchmarks & Pilot Next Step</div>
+      <h2>Transparent Multi-Tier Evaluation & Design-Partner Readiness</h2>
+      <div class="grid2" style="grid-template-columns:1.35fr 1fr;">
+        <img class="shot" src="screenshots/07_reports.png" alt="Benchmark Disclosure" />
+        <div>
+          <div class="card"><strong>5 Transparent Evaluation Suites</strong><br/>• freight_pack: 1,206 rows · 100% Prec/Rec · 0 FP<br/>• supply_pack: 300 rows · 100% Prec/Rec · 0 FP<br/>• heldout_10_months: 10,050 rows · ~71 ms/1k<br/>• scripted_paraphrases: 250 rows · 10 Sec.14 abstains<br/>• adversarial_edge: 40 rows · Inj/OCR blocked</div>
+          <div class="card warn"><strong>Real Pilot: 0 Invoices Evaluated</strong><br/>All accuracy metrics today come from synthetic & adversarial suites. Live bi-directional Tally/SAP ERP sync is NOT wired yet.</div>
+        </div>
+      </div>
+      <div class="flow" style="border:1px solid #059669;margin-top:8px;"><strong style="color:#34d399;">Next Step: 3-Month Shadowed Pilot</strong> — Evaluate messy scanned vendor PDFs & live monthly invoices with 1–3 D2C/3PL finance teams and client CAs.</div>
+    </div>
+    <div class="foot"><span>ClauseAudit v2.1 FinOps Desk</span><span>Slide 5 / 5</span></div>
+  </section>
+</div>
+</body>
+</html>

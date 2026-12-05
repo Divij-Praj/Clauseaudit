@@ -17,11 +17,11 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/v1/, /^\/docs/, /^\/openapi\.json/],
       },
       manifest: {
-        name: 'ClauseAudit — Autonomous Contract-to-Code Forensic Auditor',
+        name: 'ClauseAudit — Contract-to-IR Forensic Cost-Recovery',
         short_name: 'ClauseAudit',
-        description: 'Compiles vendor & freight rate contracts into executable pricing rules to recover hidden overbilling.',
-        theme_color: '#1F4D3F',
-        background_color: '#F7F5F0',
+        description: 'Compiles vendor & freight rate contracts into inspectable Rule IR to detect & recover billing discrepancies.',
+        theme_color: '#0F172A',
+        background_color: '#F8FAFC',
         display: 'standalone',
         start_url: '/',
         icons: [

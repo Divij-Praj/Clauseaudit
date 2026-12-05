@@ -1,0 +1,88 @@
+{
+  "duration_sec": 77.0,
+  "resolution": "1920x1080",
+  "fps": 30,
+  "shots": [
+    {
+      "shot_index": 1,
+      "id": "scene_01_title",
+      "start_sec": 0.0,
+      "end_sec": 6.0,
+      "duration_sec": 6.0,
+      "source": "Rendered Slate (INTRO)",
+      "caption": "ClauseAudit compiles signed vendor contracts into schema-validated Rule IR once, then runs deterministic billing audits."
+    },
+    {
+      "shot_index": 2,
+      "id": "scene_02_overview",
+      "start_sec": 6.0,
+      "end_sec": 14.0,
+      "duration_sec": 8.0,
+      "source": "screenshots/01_overview.png",
+      "caption": "Synthetic Demo: \u20b92,60,055.93 audited across 1,206 consignments \u00b7 114 flagged (\u20b97,697.66) \u00b7 0 abstentions"
+    },
+    {
+      "shot_index": 3,
+      "id": "scene_03_tour",
+      "start_sec": 14.0,
+      "end_sec": 20.5,
+      "duration_sec": 6.5,
+      "source": "screenshots/02_guided_tour.png",
+      "caption": "In-app 9-step Guided Demo Mode \u2014 isolated strictly via DEMO MODE \u00b7 SYNTHETIC DATA banner"
+    },
+    {
+      "shot_index": 4,
+      "id": "scene_04_workspace",
+      "start_sec": 20.5,
+      "end_sec": 28.0,
+      "duration_sec": 7.5,
+      "source": "screenshots/03_workspace.png",
+      "caption": "Upload guardrails (10 MB, 50 PDF pages, 25k CSV rows), isolated demo reset & separated run history"
+    },
+    {
+      "shot_index": 5,
+      "id": "scene_05_rulebook",
+      "start_sec": 28.0,
+      "end_sec": 38.5,
+      "duration_sec": 10.5,
+      "source": "screenshots/05_rulebook.png",
+      "caption": "6 Rule IR nodes pass 10/10 verification invariants; missing annexures or OCR defects block in PENDING_APPROVAL"
+    },
+    {
+      "shot_index": 6,
+      "id": "scene_06_findings",
+      "start_sec": 38.5,
+      "end_sec": 49.0,
+      "duration_sec": 10.5,
+      "source": "screenshots/04_findings.png",
+      "caption": "Commercial drift split cleanly from CBIC GST Sec. 14 tax errors, pinned to verbatim Clause & Page quotes"
+    },
+    {
+      "shot_index": 7,
+      "id": "scene_07_recovery",
+      "start_sec": 49.0,
+      "end_sec": 60.5,
+      "duration_sec": 11.5,
+      "source": "screenshots/06_recovery.png",
+      "caption": "12-Stage Ledger: CN_ISSUED (\u20b93,000) separated from CN_UTILIZED (\u20b91,500) \u2014 earned fee only on realized benefit"
+    },
+    {
+      "shot_index": 8,
+      "id": "scene_08_reports",
+      "start_sec": 60.5,
+      "end_sec": 69.0,
+      "duration_sec": 8.5,
+      "source": "screenshots/07_reports.png",
+      "caption": "5 transparent synthetic & adversarial suites (100% precision) + explicit disclosure: 0 real pilot invoices yet"
+    },
+    {
+      "shot_index": 9,
+      "id": "scene_09_closing",
+      "start_sec": 69.0,
+      "end_sec": 77.0,
+      "duration_sec": 8.0,
+      "source": "Rendered Slate (CLOSING)",
+      "caption": "Security-hardened and ready for a 3-month shadowed design-partner pilot with client CAs."
+    }
+  ]
+}

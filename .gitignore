@@ -16,3 +16,14 @@ frontend/dist/
 exports/*.zip
 results/chatgpt_review_packet.md
 .DS_Store
+
+.env
+.coverage
+*.db
+*.sqlite
+*.sqlite3
+.venv/
+venv/
+node_modules/
+__pycache__/
+.pytest_cache/

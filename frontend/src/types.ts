@@ -10,6 +10,8 @@ export interface ClauseRef {
   title: string;
   quote: string;
   rule_type: string;
+  document_name?: string;
+  amendment_id?: string | null;
 }
 
 export interface RuleIR {
@@ -20,43 +22,53 @@ export interface RuleIR {
   page: number;
   quote: string;
   normalized_spec: Record<string, unknown>;
-  effective_from: string;
-  effective_to: string;
+  effective_from: string | null;
+  effective_to: string | null;
   confidence: number;
   ambiguous: boolean;
   ambiguity_reason: string;
   approval_status: 'AUTO_VERIFIED' | 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
+  document_name?: string;
+  amendment_id?: string | null;
+  precedence?: number;
+  conflict_detected?: boolean;
+  missing_term?: boolean;
+  explicit_zero_or_waived?: boolean;
+  ocr_suspect?: boolean;
 }
 
 export interface ContractRuleAST {
   contract_id: string;
   contract_title: string;
   vendor_name: string;
-  vendor_gstin: string;
-  vendor_email: string;
-  vendor_phone: string;
+  vendor_gstin: string | null;
+  vendor_email: string | null;
+  vendor_phone: string | null;
   contract_type: 'freight_3pl' | 'supply_material';
-  effective_from: string;
-  effective_to: string;
-  gst_rate_pct: number;
-  sac_hsn_code: string;
-  service_category?: string;
-  forward_charge_with_itc?: boolean;
+  effective_from: string | null;
+  effective_to: string | null;
+  gst_rate_pct: number | null;
+  sac_hsn_code: string | null;
+  service_category?: string | null;
+  forward_charge_with_itc?: boolean | null;
+  reverse_charge_applicable?: boolean | null;
   min_claim_threshold?: number;
-  volumetric_divisor: number;
-  weight_slab_kg: number;
-  fuel_cap_pct: number;
-  rto_pct_of_forward: number;
-  oda_fee: number;
-  oda_excluded_metro_prefixes: string[];
+  volumetric_divisor: number | null;
+  weight_slab_kg: number | null;
+  fuel_cap_pct: number | null;
+  rto_pct_of_forward: number | null;
+  oda_fee: number | null;
+  oda_excluded_metro_prefixes: string[] | null;
   zone_rates: Record<string, { base: number; addl: number }>;
   sku_rates: Record<string, { name: string; unit_rate: number; hsn: string; gst_pct: number }>;
   volume_rebates: Array<{ min_qty: number; discount_pct: number }>;
-  scheme_buy_qty: number;
-  scheme_free_qty: number;
-  freight_free_above: number;
+  scheme_buy_qty: number | null;
+  scheme_free_qty: number | null;
+  freight_free_above: number | null;
   clauses: ClauseRef[];
   rule_ir?: RuleIR[];
+  source_documents?: Array<{ filename: string; sha256: string; pages: number }>;
+  prompt_injection_flags?: string[];
   ast_version?: string;
   compiler_method: string;
   compiled_code: string;
@@ -81,6 +93,7 @@ export interface FindingCitation {
   title: string;
   url: string;
   snippet: string;
+  authoritative_note?: string;
   published_date?: string;
   effective_from?: string;
   effective_to?: string;
@@ -130,6 +143,16 @@ export interface AuditFinding {
   investigation: InvestigationResult | null;
 }
 
+export interface RecoveryEvent {
+  event_id: string;
+  event_type: string;
+  stage: string;
+  amount: number;
+  reference_no: string;
+  note: string;
+  created_at: string;
+}
+
 export interface DisputeCategory {
   category: string;
   label: string;
@@ -161,6 +184,8 @@ export interface DisputePack {
   total_overcharge: number;
   commercial_overcharge?: number;
   tax_overcharge?: number;
+  fee_rate_pct?: number;
+  fee_basis?: string;
   firm_fee_20pct: number;
   client_net_80pct: number;
   categories: DisputeCategory[];
@@ -170,14 +195,23 @@ export interface DisputePack {
   whatsapp_hi: string;
   mailto_url: string;
   whatsapp_url: string;
-  recovery_stage?: string;
+  recovery_stage: string;
   dispatch_status: string;
-  cn_issued_amount?: number;
-  cash_realized_amount?: number;
-  firm_contingency_pending?: number;
-  firm_contingency_earned?: number;
+  accepted_amount: number;
+  cn_issued_amount: number;
+  cn_utilized_amount: number;
+  cash_refund_amount: number;
+  realized_benefit_amount: number;
+  outstanding_balance: number;
+  reversed_amount: number;
+  fee_invoiced_amount: number;
+  fee_paid_amount: number;
+  cash_realized_amount: number;
+  firm_contingency_pending: number;
+  firm_contingency_earned: number;
   credit_note_recovered: number;
   settlement_ref?: string;
+  events: RecoveryEvent[];
   reply: DisputeReply | null;
 }
 
@@ -198,6 +232,8 @@ export interface AuditRun {
   run_id: string;
   idempotency_key: string;
   idempotent_hit: boolean;
+  is_demo: boolean;
+  data_origin: 'SYNTHETIC_DEMO' | 'CLIENT_UPLOAD';
   client: ClientInfo;
   source_label: string;
   created_at: string;
@@ -222,12 +258,21 @@ export interface AuditRun {
     commercial_overcharge?: number;
     tax_overcharge?: number;
     leakage_pct: number;
+    fee_rate_pct?: number;
     firm_contingency_20pct: number;
     client_net_savings_80pct: number;
-    recovery_stage?: string;
-    cn_issued_amount?: number;
-    cash_realized_amount?: number;
-    firm_contingency_pending?: number;
+    recovery_stage: string;
+    accepted_amount?: number;
+    cn_issued_amount: number;
+    cn_utilized_amount?: number;
+    cash_refund_amount?: number;
+    realized_benefit_amount?: number;
+    outstanding_balance?: number;
+    reversed_amount?: number;
+    fee_invoiced_amount?: number;
+    fee_paid_amount?: number;
+    cash_realized_amount: number;
+    firm_contingency_pending: number;
     recovered_amount: number;
     firm_contingency_earned: number;
   };
@@ -250,16 +295,30 @@ export interface AuditRun {
   };
 }
 
+export interface RunSummaryItem {
+  run_id: string;
+  source_label: string;
+  is_demo: boolean;
+  created_at: string;
+  counts: AuditRun['counts'];
+  economics: AuditRun['economics'];
+}
+
 export interface EvalMetricsBlock {
+  benchmark_tier?: string;
   records: number;
   status_accuracy: number;
+  conditional_accuracy_non_abstained?: number;
+  abstention_coverage?: number;
   precision?: number;
   recall?: number;
   f1?: number;
   false_positive_rate?: number;
+  false_negative_rate?: number;
   rupee_precision?: number;
   rupee_recall: number;
   monetary_mae_inr?: number;
+  total_monetary_error_inr?: number;
   abstained?: number;
   exceptions_total?: number;
   exceptions_caught?: number;
@@ -268,13 +327,25 @@ export interface EvalMetricsBlock {
   caught_overcharge: number;
   avg_audit_ms_per_1k?: number;
   rule_extraction_accuracy?: number;
-  verifier_caught_legal_and_ambiguity_blocks?: boolean;
-  pending_rule_approvals?: string[];
+  verifier_blocked_courier_and_annexure?: boolean;
+  pending_rule_approvals_a?: string[];
+  adversarial_security_ocr_conflict_detected?: {
+    prompt_injection_flagged: boolean;
+    verifier_blocked: boolean;
+    abstained_cleanly_on_tainted_contract: boolean;
+  };
   description?: string;
 }
 
 export interface BenchmarkSummary {
   validation_disclosure?: string;
+  baseline_preserved_at?: string;
+  real_world_pilot?: {
+    conducted: boolean;
+    invoices_evaluated: number;
+    verified_recovery_realization_rate: number | null;
+    note: string;
+  };
   freight_pack?: EvalMetricsBlock & { total_billed: number; leakage_pct: number; audit_ms: number; invariants_passed: string };
   supply_pack?: EvalMetricsBlock & { total_billed: number; leakage_pct: number; audit_ms: number; invariants_passed: string };
   heldout_10_months?: EvalMetricsBlock & { months: number };
@@ -288,20 +359,25 @@ export interface BenchmarkSummary {
       audit_latency_ms_per_1k: number;
       status_accuracy: number;
       rupee_recall: number;
-      arithmetic_drift_risk: string;
+      execution_safety: string;
     };
     naive_direct_llm_context_baseline: {
       is_analytical_estimate: boolean;
       input_tokens_per_1k_lines: number;
       cost_driver: string;
-      arithmetic_drift_risk: string;
     };
   };
 }
 
 export interface HealthStatus {
   ok: boolean;
+  version?: string;
   has_anthropic: boolean;
   has_olostep: boolean;
   model: string;
+  security?: {
+    auth_enforced: boolean;
+    mode: string;
+    tenant_isolation_enforced: boolean;
+  };
 }

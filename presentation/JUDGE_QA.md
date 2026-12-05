@@ -1,0 +1,31 @@
+# ClauseAudit v2.1 — Judge Q&A Prep Sheet (10 Questions)
+
+### 1. What stops the LLM from hallucinating a contractual rule and flagging an innocent vendor?
+Two hard architectural walls sit between text extraction and rupee claims. First, the compiler emits a JSON-Schema-validated **`RuleIR`** (`clauseaudit/ast_schema.py`), not arbitrary runnable code—we never call `eval()` or `exec()`. Second, missing rates, missing effective dates, conflicting equal-precedence tariffs, OCR-corrupted tokens (`5O.00`), or external annexure conditions (`subject to Annexure II`) fail into **`PENDING_APPROVAL`**, causing `auditor.py` to emit **`UNABLE_TO_ESTABLISH`** with `₹0.00` claimable overcharge until a human finance reviewer explicitly approves the term.
+
+### 2. How do you handle real contracts with missing annexures, amendments overriding master agreements, or contradictory clauses?
+`compiler.py` parses documents in section order: addendum/amendment headers receive higher precedence (`precedence=2+`) than base clauses (`precedence=1`) and record `amendment_id` provenance cleanly. Contradictory rules at equal precedence set `conflict_detected=True`; missing rates remain `None` (never defaulted to `0`), while explicit `"Nil"`/`"waived"` terms set `0.0` with `explicit_zero_or_waived=True`. Whenever `missing_term` or `conflict_detected` is true, automated approval is blocked server-side.
+
+### 3. How does your GST engine stay legally accurate after India's September 22, 2025 GST council rate changes?
+`gst_engine.py` decouples **commercial contract pricing** from **statutory tax determination**. Courier / Express agencies (`SAC 996812`) attract mandatory `18%` GST regardless of conflicting contractual `5%` claims. GTA services (`SAC 996511`) separate Forward Charge with ITC (`18%`), Forward Charge without ITC (`5%`), and Reverse Charge (`0%` billed by vendor, recipient pays tax directly). Across the `2025-09-22` rate transition, CGST Section 14 Time-of-Supply requires at least two of invoice date, service completion date, and payment date; if dates fall near the boundary without supporting completion/payment dates, ClauseAudit abstains (`UNABLE_TO_ESTABLISH`).
+
+### 4. Are your benchmarks from real D2C/3PL enterprise invoices, or synthetic packs?
+100% synthetic, held-out synthetic seed (`seeds 101..110`), scripted paraphrase/amendment/Sec. 14 transition, and adversarial suites right now — **zero real customer invoices have been evaluated yet**. Both `results/benchmark_summary.json` and the UI Reports screen disclose these 5 evaluation tiers separately alongside `Real Pilot: 0 Invoices Evaluated (Pending)`. We refused to inflate synthetic benchmarks with real-world accuracy claims.
+
+### 5. Could false claims create commercial or legal liability with strategic logistics partners?
+Yes—which is why conservative abstention (`UNABLE_TO_ESTABLISH`), `PENDING_APPROVAL` human gates, mandatory clause+page verbatim citations, and non-binding source tagging are first-class features. For example, India Post metro pincode checks are explicitly stamped **`POSTAL_DISCOVERY_NON_BINDING`** rather than legal ODA proof, and web searches are stamped **`WEB_SEARCH_DISCOVERY`**. Approved dispute lines require explicit human sign-off (`APPROVED_DISPUTE`) before inclusion in a formal Debit Note.
+
+### 6. How does this integrate into an Indian finance team's ERP or Tally workflow today?
+Today we provide: (1) REST + OpenAPI endpoints (`api.py`), (2) a sandboxed **MCP Server** (`mcp_server.py`) constrained to allowlisted packs, (3) an importable **n8n webhook workflow template** (`workflows/clauseaudit_n8n.json`), and (4) a **5-sheet formula-neutralized `.xlsx` CA Evidence Workbook** matching Tally/Zoho debit-note preparation. Live bi-directional Tally/SAP ERP push-pull sync is **not wired yet** and is explicitly marked out-of-scope pre-pilot.
+
+### 7. Why separate "Credit Note Issued" from "CN Utilized" and "Realized Benefit"?
+In Indian B2B receivables/payables, vendors often issue a paper Credit Note that later gets partially offset, short-settled against TDS, or reversed on counter-dispute. Our **12-stage append-only SQLite recovery ledger** (`recovery_events`) tracks `CLAIM_DETECTED` through `CN_ISSUED`, `CN_UTILIZED`, `CASH_REFUND_RECEIVED`, `BENEFIT_RECONCILED`, `FEE_INVOICED`, `FEE_PAID`, and `REVERSED`. Partial tranches, overpayment caps, duplicate reference idempotency keys, and reversals are enforced with `Decimal` arithmetic—and contingency fees accrue only on verified realized benefit.
+
+### 8. How did you harden API, file uploads, exports, and multi-tenant data boundaries?
+`clauseaudit/security.py` enforces optional deployment bearer/token auth and per-client **`CLAUSEAUDIT_TENANT_TOKENS`** isolation (`HTTP 403` on cross-tenant access), upload bounds (`10 MB`, `50` PDF pages, `%PDF-` magic header, `25,000` CSV rows, `64` cols, `1,024` chars/cell), strict HTTPS public-only webhook URL validation blocking loopback/RFC1918/metadata IPs & redirects (SSRF defense), regex prompt-injection detection on untrusted contracts, sliding-window rate limiting, and `=,+,-,@` Excel formula escaping.
+
+### 9. Why wouldn't a finance team just audit shipping CSVs with VLOOKUP/XLOOKUP in Excel?
+Spreadsheets break when rate cards have stacked conditions (volumetric divisor `5000` vs `4000` rounding up per `0.5 kg` slab, pincode-prefix exemptions on RTO shipments, amendment date cutoffs, CGST Sec. 14 2-of-3 boundary checks, and monthly SKU quantity rebates). Worse, spreadsheets provide no clause-level provenance, prompt-injection defense, concurrency-safe append-only recovery tracking, or audit trail when dispute teams reconcile partial Credit Notes six weeks later.
+
+### 10. What would it take to deploy ClauseAudit with a real design partner tomorrow?
+Engineering-wise, the deterministic Rule IR verifier, Sec. 14 GST engine, security boundaries, and recovery ledger are built cleanly in code and covered by our test suite (`10` comprehensive test scenarios at `79%` code coverage). Before production enterprise rollout, we still need: (1) a 3-month shadowed design-partner pilot with a CA reviewing 5–10 real messy 3PL/vendor PDFs (including scanned OCR PDFs), (2) user login/SSO beyond static env tokens, and (3) a production connector (Tally Prime / SAP / Zoho Books webhook sync).

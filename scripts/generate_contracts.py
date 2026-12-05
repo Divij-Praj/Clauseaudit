@@ -5,6 +5,11 @@ import os
 import random
 import sys
 from datetime import date, timedelta
+from decimal import Decimal, ROUND_HALF_UP
+
+
+def _r2(val: float) -> float:
+    return float(Decimal(str(val)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
@@ -131,8 +136,8 @@ def build_freight_dataset(out_dir: str, n: int = 1200, seed: int = 42):
         exp_oda = 150.0 if is_oda_eligible == "Y" else 0.0
         exp_rto = round(exp_fwd * 0.50, 2) if is_rto == "Y" else 0.0
         exp_cod = 0.0 if (is_rto == "Y" or cod_amt <= 0) else max(35.0, round(cod_amt * 0.015, 2))
-        exp_taxable = round(exp_fwd + exp_fuel + exp_oda + exp_rto + exp_cod, 2)
-        exp_total = round(exp_taxable * 1.05, 2)
+        exp_taxable = _r2(exp_fwd + exp_fuel + exp_oda + exp_rto + exp_cod)
+        exp_total = _r2(exp_taxable * 1.05)
 
         # Apply planted trap
         b_wt, b_slabs = exp_wt, exp_slabs
@@ -180,8 +185,8 @@ def build_freight_dataset(out_dir: str, n: int = 1200, seed: int = 42):
         b_fuel = round(b_fwd * (b_fuel_pct / 100.0), 2)
         if kind == "RTO_OVERCHARGE":
             b_rto = b_fwd
-        b_taxable = round(b_fwd + b_fuel + b_oda + b_rto + b_cod, 2)
-        b_total = round(b_taxable * (1.0 + b_gst_pct / 100.0), 2)
+        b_taxable = _r2(b_fwd + b_fuel + b_oda + b_rto + b_cod)
+        b_total = _r2(b_taxable * (1.0 + b_gst_pct / 100.0))
 
         row = {
             "line_id": lid, "awb": awb, "date": dt,
@@ -230,6 +235,7 @@ def write_supply_contract_pdf(path: str):
     c.drawString(55, H - 175, "SKU-KRAFT-5PLY | 5-Ply Corrugated Box (18x14x10) | Rs. 42.00 | HSN 4819 | 18.0%")
     c.drawString(55, H - 193, "SKU-STEEL-CR | CR Steel Coil Sheet (per kg) | Rs. 68.50 | HSN 7209 | 18.0%")
     c.drawString(55, H - 211, "SKU-STRETCH-FILM | Industrial Stretch Wrap Roll | Rs. 310.00 | HSN 3920 | 18.0%")
+    c.drawString(55, H - 227, "Standard GST @ 18.0% across HSN 4819/7209/3920 under B2B Forward Charge with ITC.")
 
     c.setFont("Helvetica-Bold", 11)
     c.drawString(45, H - 245, "Clause 4.1 Monthly Volume Rebate Slabs")

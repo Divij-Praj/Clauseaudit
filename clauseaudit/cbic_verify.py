@@ -1,4 +1,4 @@
-"""Date-aware Statutory & Logistics Rate Verification with Source Provenance & Applicability Checks."""
+"""Date-aware Statutory Discovery & Provenance Reference Module (Evidence Discovery != Binding Legal Proof)."""
 import hashlib
 import os
 import re
@@ -15,6 +15,7 @@ REFERENCE_CACHE = [
         "effective_to": "2099-12-31",
         "source_tier": "STATUTORY_PRIMARY",
         "jurisdiction": "India (CGST/IGST)",
+        "authoritative_note": "Subject to CGST Sec. 14 Time of Supply (2-of-3 across invoice, service, payment dates).",
         "snippet": (
             "W.e.f. 22 Sept 2025, Goods Transport Agency (SAC 996511) forward-charge with ITC increased from 12% to 18%; "
             "5% without ITC / RCM remains active. Prior 12% slab is discontinued after 2025-09-22."
@@ -30,8 +31,9 @@ REFERENCE_CACHE = [
         "effective_to": "2025-09-21",
         "source_tier": "STATUTORY_PRIMARY",
         "jurisdiction": "India (CGST/IGST)",
+        "authoritative_note": "Applicable strictly where CGST Sec. 14 Time of Supply precedes 2025-09-22.",
         "snippet": (
-            "Prior to 22 Sept 2025, GTA (SAC 996511) attracted 5% (no ITC) or 12% (FCM with ITC opted via Annexure V)."
+            "Prior to 22 Sept 2025, GTA (SAC 996511) attracted 5% (no ITC) or 12% (FCM with Annexure V ITC declaration)."
         ),
     },
     {
@@ -44,23 +46,25 @@ REFERENCE_CACHE = [
         "effective_to": "2099-12-31",
         "source_tier": "STATUTORY_PRIMARY",
         "jurisdiction": "India (CGST/IGST)",
+        "authoritative_note": "Statutory Heading 9968 supersedes inconsistent contractual tax text.",
         "snippet": (
             "Courier services under SAC 996812 attract mandatory 18% GST with ITC; they cannot opt for the 5% GTA (SAC 996511) slab."
         ),
     },
     {
-        "doc_id": "INDIAPOST-PIN-METRO-REF",
+        "doc_id": "INDIAPOST-PIN-DISCOVERY-REF",
         "keywords": ("pincode", "oda", "metro", "302", "11", "40", "56", "60", "delivery", "bogus"),
-        "title": "India Post Pincode Directory + Contractual Metro Prefix Schedule",
+        "title": "India Post Pincode Directory (Non-Binding Reference — Requires Contract Metro Schedule)",
         "url": "https://www.indiapost.gov.in/VAS/Pages/findpincode.aspx",
         "published_date": "2024-01-01",
         "effective_from": "2017-01-01",
         "effective_to": "2099-12-31",
-        "source_tier": "POSTAL_AND_CONTRACT_REF",
+        "source_tier": "POSTAL_DISCOVERY_NON_BINDING",
         "jurisdiction": "India Postal Network",
+        "authoritative_note": "India Post pincode lookups alone do NOT establish courier ODA liability without approved Contract Clause 5.3 exclusions.",
         "snippet": (
             "Pin prefixes 11 (Delhi), 40 (Mumbai), 56 (Bengaluru), 60 (Chennai), 70 (Kolkata), 50 (Hyderabad), "
-            "38 (Ahmedabad), 302 (Jaipur) identify Tier-1 metros; enforceable strictly alongside contracted Clause 5.3 metro exemptions."
+            "38 (Ahmedabad), 302 (Jaipur) indicate metro postal circles; legally binding only via signed contract exemption clause."
         ),
     },
     {
@@ -73,8 +77,9 @@ REFERENCE_CACHE = [
         "effective_to": "2099-12-31",
         "source_tier": "STATUTORY_PRIMARY",
         "jurisdiction": "India (CGST/IGST)",
+        "authoritative_note": "Standard 18% goods schedule rate.",
         "snippet": (
-            "Corrugated cartons (HSN 4819), cold-rolled steel sheets (HSN 7209), and plastic stretch wrap (HSN 3920) attract 18% standard GST."
+            "Corrugated cartons (HSN 4819), cold-rolled steel sheets (HSN 7209), and plastic stretch wrap (HSN 3920) attract 18% GST."
         ),
     },
     {
@@ -85,10 +90,11 @@ REFERENCE_CACHE = [
         "published_date": "2026-01-01",
         "effective_from": "2020-01-01",
         "effective_to": "2099-12-31",
-        "source_tier": "INDEX_BENCHMARK",
+        "source_tier": "INDEX_DISCOVERY",
         "jurisdiction": "India (Ministry of Petroleum)",
+        "authoritative_note": "External diesel index spikes cannot breach an approved contractual hard cap without written amendment.",
         "snippet": (
-            "Retail diesel index fluctuations cannot breach an explicit hard cap in a signed transport contract without bilateral amendment."
+            "Retail diesel index movements cannot override an explicit hard surcharge cap in a signed transport agreement."
         ),
     },
 ]
@@ -102,12 +108,13 @@ def _with_provenance(item: dict, source_label: str) -> dict:
         "title": item["title"],
         "url": item["url"],
         "snippet": item["snippet"],
+        "authoritative_note": item.get("authoritative_note", "Secondary evidence discovery only; verify primary source."),
         "published_date": item.get("published_date", ""),
         "effective_from": item.get("effective_from", ""),
         "effective_to": item.get("effective_to", ""),
         "retrieved_at": now,
         "jurisdiction": item.get("jurisdiction", "India"),
-        "source_tier": item.get("source_tier", "WEB_SEARCH"),
+        "source_tier": item.get("source_tier", "WEB_SEARCH_DISCOVERY"),
         "content_hash": chash,
         "source": source_label,
     }
@@ -119,7 +126,7 @@ def verify_external_rule(
     limit: int = 2,
     invoice_date: str | None = None,
 ) -> dict:
-    """Verify statutory/postal/fuel rules with explicit effective-date filtering and full provenance."""
+    """Retrieve supporting references with provenance; discovery results never fabricate legal bindingness."""
     api_key = olostep_key or os.environ.get("OLOSTEP_API_KEY", "")
     q = (query or "").strip()
     dt = (invoice_date or "").strip()[:10]
@@ -137,16 +144,17 @@ def verify_external_rule(
             cits = []
             for link in getattr(search, "links", []) or []:
                 md = (getattr(link, "markdown_content", None) or "").strip()
-                snippet = re.sub(r"\s+", " ", md)[:220] if md else (getattr(link, "title", "") or "External verification")
+                snippet = re.sub(r"\s+", " ", md)[:220] if md else (getattr(link, "title", "") or "External discovery result")
                 cits.append(_with_provenance({
-                    "doc_id": "OLOSTEP-LIVE",
-                    "title": (getattr(link, "title", "") or "External Citation")[:120],
+                    "doc_id": "OLOSTEP-DISCOVERY",
+                    "title": (getattr(link, "title", "") or "External Search Discovery")[:120],
                     "url": getattr(link, "url", "https://cbic-gst.gov.in/"),
                     "snippet": snippet,
-                    "source_tier": "OLOSTEP_LIVE_SEARCH",
+                    "source_tier": "WEB_SEARCH_DISCOVERY",
+                    "authoritative_note": "Live search discovery snippet — partner must confirm legal applicability.",
                 }, "olostep"))
             if cits:
-                return {"determination": "VERIFIED", "citations": cits, "used_olostep": True}
+                return {"determination": "VERIFIED_DISCOVERY", "citations": cits, "used_olostep": True}
         except Exception:
             pass
 
@@ -159,7 +167,6 @@ def verify_external_rule(
         )
         if score <= 0:
             continue
-        # Date-aware applicability filter
         if dt and item.get("effective_from") and item.get("effective_to"):
             if not (item["effective_from"] <= dt <= item["effective_to"]):
                 continue
